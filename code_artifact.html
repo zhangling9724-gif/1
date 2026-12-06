@@ -1,0 +1,2451 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="萌猫消消乐">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#FDF8F4">
+    <title>萌猫消消乐 - 治愈系猫咪三消小游戏</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-cream: #FDF8F4;
+            --board-bg: #F2E6DD;
+            --cell-bg: #FAF3EE;
+            --primary-pink: #F29CA3;
+            --primary-pink-dark: #E27D86;
+            --accent-yellow: #F6C87A;
+            --sage-green: #9EC1A3;
+            --text-brown: #5C4B4E;
+            --text-light: #938184;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-cream);
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(255, 224, 229, 0.55) 0%, transparent 45%),
+                radial-gradient(circle at 85% 85%, rgba(252, 235, 210, 0.6) 0%, transparent 45%),
+                radial-gradient(#F3DFD6 1.5px, transparent 1.5px),
+                radial-gradient(#F3DFD6 1.5px, #FDF8F4 1.5px);
+            background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+            background-position: 0 0, 0 0, 0 0, 18px 18px;
+            font-family: 'Nunito', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            color: var(--text-brown);
+            min-height: 100vh;
+            min-height: 100dvh;
+            padding-top: max(10px, env(safe-area-inset-top));
+            padding-bottom: max(14px, env(safe-area-inset-bottom));
+            padding-left: max(10px, env(safe-area-inset-left));
+            padding-right: max(10px, env(safe-area-inset-right));
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+            overscroll-behavior-y: contain;
+        }
+
+        .title-font {
+            font-family: 'ZCOOL KuaiLe', cursive, sans-serif;
+            letter-spacing: 1px;
+        }
+
+        /* 3D 糖果质感按钮 */
+        .btn-cute {
+            transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 3px 0 rgba(92, 75, 78, 0.14);
+        }
+        .btn-cute:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 0 rgba(92, 75, 78, 0.14);
+        }
+        .btn-cute:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 rgba(92, 75, 78, 0.14);
+        }
+
+        /* 棋盘外框容器 */
+        .board-wrapper {
+            background-color: var(--board-bg);
+            border: 6px solid #FFFFFF;
+            box-shadow: 
+                0 14px 32px rgba(147, 129, 132, 0.14),
+                inset 0 3px 8px rgba(92, 75, 78, 0.06);
+            border-radius: 28px;
+            padding: 10px;
+            position: relative;
+            touch-action: none;
+        }
+
+        /* 动态 CSS Grid 棋盘 */
+        .grid-board {
+            position: relative;
+            width: min(90vw, 420px, calc(100dvh - 290px));
+            height: min(90vw, 420px, calc(100dvh - 290px));
+            min-width: 240px;
+            min-height: 240px;
+            display: grid;
+            gap: 6px;
+            touch-action: none;
+        }
+
+        /* 独立网格槽位 */
+        .grid-slot {
+            background-color: var(--cell-bg);
+            border-radius: 16px;
+            box-shadow: inset 0 2px 4px rgba(92, 75, 78, 0.05);
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+            min-width: 0;
+            min-height: 0;
+        }
+
+        /* 格子内的小猫咪卡片 */
+        .cat-piece {
+            width: 100%;
+            height: 100%;
+            border-radius: 16px;
+            background: #FFFFFF;
+            box-shadow: 0 3px 8px rgba(92, 75, 78, 0.09), inset 0 -3px 0 rgba(0, 0, 0, 0.04);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 8%;
+            cursor: pointer;
+            position: relative;
+            z-index: 5;
+            will-change: transform;
+            transition: filter 0.2s ease;
+        }
+
+        .cat-piece:hover {
+            filter: brightness(1.02);
+        }
+
+        /* 选中温柔呼吸光圈状态 */
+        .cat-piece.selected {
+            box-shadow: 0 0 0 3.5px var(--primary-pink), 0 0 18px rgba(242, 156, 163, 0.65);
+            animation: gentleBreath 0.8s infinite alternate ease-in-out;
+            z-index: 20;
+        }
+
+        /* 提示高亮状态 */
+        .cat-piece.hint {
+            animation: hintPulse 0.85s infinite ease-in-out;
+            box-shadow: 0 0 0 3.5px var(--accent-yellow), 0 0 16px rgba(246, 200, 122, 0.85);
+            z-index: 15;
+        }
+
+        /* 柔和果冻 Q 弹消除动画 */
+        .cat-piece.matched {
+            animation: softJellyPop 0.34s forwards cubic-bezier(0.34, 1.56, 0.64, 1);
+            z-index: 25;
+            pointer-events: none;
+        }
+
+        @keyframes gentleBreath {
+            0% { transform: scale(1.04) rotate(-2.5deg); }
+            100% { transform: scale(1.11) rotate(2.5deg); }
+        }
+
+        @keyframes hintPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        @keyframes softJellyPop {
+            0% { transform: scale(1); opacity: 1; }
+            35% { transform: scale(1.22, 0.88); opacity: 1; }
+            65% { transform: scale(0.92, 1.18); opacity: 0.9; }
+            100% { transform: scale(0.1); opacity: 0; }
+        }
+
+        /* 漂浮得分与鼓励气泡提示 */
+        .floating-text {
+            position: absolute;
+            pointer-events: none;
+            font-weight: 800;
+            z-index: 50;
+            text-shadow: 0 2px 0 #FFFFFF, 0 -2px 0 #FFFFFF, 2px 0 0 #FFFFFF, -2px 0 0 #FFFFFF, 0 4px 10px rgba(226, 125, 134, 0.25);
+            animation: floatUp 1.05s forwards cubic-bezier(0.22, 1, 0.36, 1);
+            white-space: nowrap;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translate(-50%, 4px) scale(0.65); opacity: 0; }
+            22% { transform: translate(-50%, -14px) scale(1.12); opacity: 1; }
+            80% { transform: translate(-50%, -44px) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -58px) scale(0.95); opacity: 0; }
+        }
+
+        /* 飞入小鱼干动画元素 */
+        .flying-fish {
+            position: fixed;
+            pointer-events: none;
+            z-index: 100;
+            font-size: 20px;
+            filter: drop-shadow(0 3px 6px rgba(245, 158, 11, 0.35));
+            transition: transform 0.65s cubic-bezier(0.25, 0.9, 0.35, 1), opacity 0.65s ease-in;
+        }
+
+        @keyframes jarBounce {
+            0%, 100% { transform: scale(1); }
+            45% { transform: scale(1.18) rotate(-4deg); }
+            75% { transform: scale(0.96) rotate(3deg); }
+        }
+        .jar-bounce {
+            animation: jarBounce 0.4s ease-out;
+        }
+
+        /* 茶歇小窝互动舞台与小猫互动动画 */
+        @keyframes catHopHappy {
+            0%, 100% { transform: translateY(0) scale(1); }
+            35% { transform: translateY(-10px) scale(1.06, 0.94); }
+            70% { transform: translateY(-2px) scale(0.97, 1.03); }
+        }
+        @keyframes propWiggle {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(-9deg) scale(1.1); }
+            75% { transform: rotate(9deg) scale(1.1); }
+        }
+        .stage-cat-hop {
+            animation: catHopHappy 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .stage-prop-wiggle {
+            animation: propWiggle 0.5s ease-in-out;
+        }
+
+        /* 粒子画布层 */
+        #particleCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 40;
+            border-radius: 22px;
+        }
+
+        /* 模态框动画 */
+        .modal-backdrop {
+            background: rgba(92, 75, 78, 0.42);
+            backdrop-filter: blur(5px);
+            transition: opacity 0.25s ease;
+        }
+        .modal-card {
+            animation: modalPop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        @keyframes modalPop {
+            0% { transform: scale(0.84) translateY(18px); opacity: 0; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+
+        /* 自定义优雅滚动条 */
+        .cute-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .cute-scroll::-webkit-scrollbar-track {
+            background: #FAF3EE;
+            border-radius: 10px;
+        }
+        .cute-scroll::-webkit-scrollbar-thumb {
+            background: #E8C7C8;
+            border-radius: 10px;
+        }
+
+        /* 弱网/CDN 未加载时的基础兜底样式，确保 iOS 下依然排版清晰可用 */
+        .hidden { display: none !important; }
+        .flex { display: flex; }
+        .grid { display: grid; }
+        .items-center { align-items: center; }
+        .justify-center { justify-content: center; }
+        .justify-between { justify-content: space-between; }
+        .gap-1 { gap: 0.25rem; }
+        .gap-1\.5 { gap: 0.375rem; }
+        .gap-2 { gap: 0.5rem; }
+        .gap-2\.5 { gap: 0.625rem; }
+        .w-full { width: 100%; }
+        .max-w-\[440px\] { max-width: 440px; }
+        .max-w-sm { max-width: 24rem; }
+        .max-w-md { max-width: 28rem; }
+        .rounded-2xl { border-radius: 1rem; }
+        .rounded-3xl { border-radius: 1.5rem; }
+        .rounded-full { border-radius: 9999px; }
+        .p-2\.5 { padding: 0.625rem; }
+        .p-3 { padding: 0.75rem; }
+        .p-4 { padding: 1rem; }
+        .p-5 { padding: 1.25rem; }
+        .p-6 { padding: 1.5rem; }
+        .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+        .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+        .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+        .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+        .mb-2 { margin-bottom: 0.5rem; }
+        .mb-2\.5 { margin-bottom: 0.625rem; }
+        .mb-3 { margin-bottom: 0.75rem; }
+        .mb-4 { margin-bottom: 1rem; }
+        .mb-5 { margin-bottom: 1.25rem; }
+        .mt-3\.5 { margin-top: 0.875rem; }
+        .text-center { text-align: center; }
+        .text-left { text-align: left; }
+        .font-bold { font-weight: 700; }
+        .font-extrabold { font-weight: 800; }
+        .fixed { position: fixed; }
+        .relative { position: relative; }
+        .absolute { position: absolute; }
+        .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+        .z-40 { z-index: 40; }
+        .z-50 { z-index: 50; }
+    </style>
+    <script>
+        // 安全的存储封装，防止 iOS 无痕模式或受限 WebView 读写 localStorage 报错
+        window.__safeStorage = {
+            get(key, fallback = null) {
+                try {
+                    const val = window.localStorage.getItem(key);
+                    return val !== null ? val : fallback;
+                } catch (e) {
+                    return fallback;
+                }
+            },
+            set(key, val) {
+                try {
+                    window.localStorage.setItem(key, String(val));
+                } catch (e) {}
+            }
+        };
+    </script>
+</head>
+<body class="p-3 sm:p-4">
+
+    <!-- 顶部标题与治愈信息面板 -->
+    <header class="w-full max-w-[440px] mb-2.5 flex flex-col gap-2">
+        <!-- 第一行：游戏标题 + 显眼音效开关胶囊按钮 -->
+        <div class="flex items-center justify-between px-1">
+            <div class="flex items-center gap-1.5">
+                <span class="text-2xl sm:text-3xl">🌸</span>
+                <h1 class="title-font text-2xl sm:text-3xl text-[#E27D86] drop-shadow-xs">萌猫消消乐</h1>
+            </div>
+
+            <!-- 显眼的顶部音效开关胶囊按钮（静音/有声一键切换） -->
+            <button id="soundToggleBtn" title="一键切换静音或治愈音效" class="btn-cute bg-[#FFF0F2] hover:bg-[#FFE4E8] px-3 py-1.5 rounded-full flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-[#D66874] border-2 border-[#F8C8CE]">
+                <span id="soundIcon" class="text-base">🔊</span>
+                <span id="soundLabel">音效已开</span>
+            </button>
+        </div>
+
+        <!-- 第二行：小鱼干罐子 + 猫咪图鉴（带小红点） + 茶歇摆件栏 + 选关 -->
+        <div class="flex items-center justify-between gap-1.5 px-0.5">
+            <!-- 小鱼干罐子（点击可打开茶歇小窝兑换） -->
+            <button id="fishJarBtn" title="点击用小鱼干兑换茶歇小窝摆件" class="btn-cute bg-gradient-to-r from-[#FFF9EB] to-[#FFF1D6] px-2.5 py-1.5 rounded-full border-2 border-[#F6D399] flex items-center gap-1.5 text-xs font-extrabold text-[#B87A28]">
+                <span class="text-base">🐟</span>
+                <span id="fishCountDisplay" class="text-sm font-black text-[#D9821E]">0</span>
+                <span class="text-[10px] bg-[#F6C87A]/40 px-1.5 py-0.5 rounded-full text-[#9E6319]">小窝</span>
+            </button>
+
+            <!-- 已解锁的茶歇装饰微展示 -->
+            <div id="miniShelfDisplay" class="flex-1 bg-white/80 h-8 rounded-full px-2.5 border border-[#EFE2D8] flex items-center justify-center gap-1.5 text-sm overflow-hidden" title="茶歇小窝摆件展示">
+                <span class="text-[11px] text-[#A89699] font-bold">点左侧🐟布置茶歇角</span>
+            </div>
+
+            <!-- 猫咪图鉴按钮（带可解锁小红点） -->
+            <button id="dexBtn" class="btn-cute relative bg-white hover:bg-[#FFF5F6] px-2.5 py-1.5 rounded-full border-2 border-[#F5D5D8] flex items-center gap-1 text-xs font-extrabold text-[#5C4B4E]">
+                <span>📖</span>
+                <span>猫咪图鉴</span>
+                <span id="dexRedDot" class="hidden absolute -top-1 -right-1 w-3 h-3 bg-[#FF5C77] border-2 border-white rounded-full animate-ping"></span>
+                <span id="dexRedDotStatic" class="hidden absolute -top-1 -right-1 w-3 h-3 bg-[#FF5C77] border-2 border-white rounded-full"></span>
+            </button>
+
+            <!-- 选关按钮 -->
+            <button id="levelSelectBtn" title="选择关卡" class="btn-cute bg-white px-2.5 py-1.5 rounded-full flex items-center justify-center gap-1 text-xs font-extrabold text-[#5C4B4E] border-2 border-[#EFE2D8]">
+                <span>🗺️</span>
+            </button>
+
+            <!-- 分享/发布微信链接快捷按钮 -->
+            <button id="shareLinkBtn" title="获取微信打开链接指引与下载代码" class="btn-cute bg-[#EEF7F1] hover:bg-[#E1F1E7] px-2.5 py-1.5 rounded-full flex items-center justify-center gap-1 text-xs font-extrabold text-[#497D5E] border-2 border-[#C8E3D2]">
+                <span>🔗</span>
+            </button>
+        </div>
+
+        <!-- 第三行：关卡状态数据卡片栏 -->
+        <div class="bg-white/95 rounded-2xl p-2.5 shadow-sm border-2 border-[#EFE2D8] grid grid-cols-3 gap-2 items-center">
+            <!-- 关卡与网格尺寸显示 -->
+            <div class="flex flex-col items-center justify-center bg-[#FAF3EE] rounded-xl py-1 px-1.5">
+                <span id="levelSubLabel" class="text-[11px] font-bold text-[#938184]">新手热身</span>
+                <span id="levelDisplay" class="text-sm sm:text-base font-extrabold text-[#5C4B4E]">第 1 关 5×5</span>
+            </div>
+
+            <!-- 剩余步数 -->
+            <div class="flex flex-col items-center justify-center bg-[#FFF2F4] rounded-xl py-1 px-2 border border-[#FAD6DC]">
+                <span class="text-[11px] font-bold text-[#E27D86]">剩余步数</span>
+                <span id="movesDisplay" class="text-xl sm:text-2xl font-extrabold text-[#D65A68]">15</span>
+            </div>
+
+            <!-- 当前得分与历史最高 -->
+            <div class="flex flex-col items-center justify-center bg-[#FAF3EE] rounded-xl py-1 px-2">
+                <span class="text-[11px] font-bold text-[#938184]">得分 (👑<span id="bestScoreDisplay">0</span>)</span>
+                <span id="scoreDisplay" class="text-base sm:text-lg font-extrabold text-[#E09A3E]">0</span>
+            </div>
+
+            <!-- 关卡目标进度条 (跨三列) -->
+            <div class="col-span-3 mt-0.5">
+                <div class="flex justify-between text-xs font-bold mb-1 px-1">
+                    <span id="catVarietyHint" class="text-[#938184]">🌸 治愈目标 (4种萌猫)</span>
+                    <span><span id="progressScore" class="text-[#E27D86]">0</span> / <span id="targetScoreDisplay" class="text-[#5C4B4E]">500</span> 分</span>
+                </div>
+                <div class="w-full h-2.5 bg-[#F2E6DD] rounded-full overflow-hidden p-0.5">
+                    <div id="progressBar" class="h-full bg-gradient-to-r from-[#F6C87A] via-[#F5A3A9] to-[#E27D86] rounded-full transition-all duration-300" style="width: 0%;"></div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 游戏主棋盘区域 -->
+    <main class="relative flex items-center justify-center">
+        <div class="board-wrapper">
+            <!-- 动态 CSS Grid 网格棋盘 -->
+            <div id="gridBoard" class="grid-board"></div>
+            <!-- 消除粒子动画层 -->
+            <canvas id="particleCanvas"></canvas>
+            <!-- 得分漂浮文字层 -->
+            <div id="floatingLayer" class="absolute inset-0 pointer-events-none z-50 overflow-hidden rounded-[22px]"></div>
+        </div>
+    </main>
+
+    <!-- 底部功能控制栏 -->
+    <footer class="w-full max-w-[440px] mt-3.5 flex items-center justify-center gap-2.5">
+        <button id="hintBtn" class="btn-cute flex-1 bg-[#F6C87A] hover:bg-[#F2BC61] text-[#5C4B4E] font-extrabold py-2.5 px-3 rounded-2xl flex items-center justify-center gap-1.5 text-sm sm:text-base">
+            <span>💡</span>
+            <span>猫咪提示</span>
+        </button>
+        <button id="restartLevelBtn" class="btn-cute flex-1 bg-[#F29CA3] hover:bg-[#E27D86] text-white font-extrabold py-2.5 px-3 rounded-2xl flex items-center justify-center gap-1.5 text-sm sm:text-base">
+            <span>🔄</span>
+            <span>重开本关</span>
+        </button>
+        <button id="helpBtn" class="btn-cute bg-white text-[#5C4B4E] font-extrabold py-2.5 px-3.5 rounded-2xl border-2 border-[#EFE2D8] text-sm sm:text-base" title="玩法说明">
+            <span>❓</span>
+        </button>
+    </footer>
+
+    <!-- 猫咪图鉴与性格小签弹窗 -->
+    <div id="dexModal" class="hidden fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-3 sm:p-4">
+        <div class="modal-card bg-[#FDF8F4] rounded-3xl max-w-md w-full p-5 shadow-2xl border-4 border-[#F8D8DC] flex flex-col max-h-[88vh]">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">📖</span>
+                    <h2 class="title-font text-2xl text-[#E27D86]">萌猫治愈图鉴</h2>
+                </div>
+                <div class="bg-[#FFF4DF] px-3 py-1 rounded-full border border-[#F6D399] text-xs font-extrabold text-[#C47719] flex items-center gap-1">
+                    <span>🐟</span>
+                    <span id="dexModalFishCount">0</span>
+                </div>
+            </div>
+            <p class="text-xs text-[#938184] font-bold mb-3 text-left">
+                累计消除猫咪或用小鱼干投喂，即可解锁每只小猫的「专属秘密语录」与「治愈徽章」哦~
+            </p>
+
+            <!-- 6只猫咪卡片列表 -->
+            <div id="dexCardList" class="flex-1 overflow-y-auto cute-scroll pr-1 flex flex-col gap-2.5 mb-4">
+                <!-- 动态渲染猫咪档案卡片 -->
+            </div>
+
+            <button id="closeDexBtn" class="btn-cute w-full bg-[#F29CA3] hover:bg-[#E27D86] text-white font-extrabold py-2.5 rounded-2xl text-base">
+                收起图鉴 🐾
+            </button>
+        </div>
+    </div>
+
+    <!-- 茶歇小窝（小鱼干兑换治愈摆件弹窗） -->
+    <div id="teaCornerModal" class="hidden fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-3 sm:p-4">
+        <div class="modal-card bg-[#FDF8F4] rounded-3xl max-w-md w-full p-5 shadow-2xl border-4 border-[#F6D399] flex flex-col max-h-[88vh]">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">🍵</span>
+                    <h2 class="title-font text-2xl text-[#C9822B]">猫咪茶歇小窝</h2>
+                </div>
+                <div class="bg-[#FFF4DF] px-3 py-1 rounded-full border border-[#F6D399] text-xs font-extrabold text-[#C47719] flex items-center gap-1">
+                    <span>🐟</span>
+                    <span id="teaModalFishCount">0</span>
+                </div>
+            </div>
+            <p class="text-xs text-[#938184] font-bold mb-3 text-left">
+                用消除攒下的小鱼干布置温暖茶歇角，点击摆件或小猫还能看它们互动哦~
+            </p>
+
+            <!-- 直观茶歇互动舞台 -->
+            <div id="teaInteractiveStage" class="bg-gradient-to-b from-[#FFF9F2] to-[#FCECE3] border-2 border-[#F5DEC6] rounded-2xl p-3 mb-3 relative overflow-hidden">
+                <div class="flex items-center justify-between text-[11px] font-bold text-[#9C7654] mb-1.5">
+                    <span>🏡 阳光茶歇角互动舞台</span>
+                    <span id="stageInteractionHint" class="text-[#D47A84]">点任意摆件或小猫试试</span>
+                </div>
+                <div id="stageBubbleText" class="bg-white/95 text-[#5C4B4E] text-xs font-extrabold px-3 py-1.5 rounded-xl border border-[#F3DFD2] mb-2.5 text-center shadow-2xs min-h-[30px] flex items-center justify-center">
+                    团团正歪着头等新摆件登场呢~ 🐾
+                </div>
+                <div class="flex items-end justify-around gap-2 pt-1">
+                    <div id="stagePropsRow" class="flex items-center justify-center gap-1.5 flex-wrap min-h-[42px] bg-white/60 px-2.5 py-1.5 rounded-2xl border border-dashed border-[#E6C9AE] flex-1">
+                        <!-- 动态渲染已解锁可点击互动的摆件 -->
+                    </div>
+                    <div id="stageCatsRow" class="flex items-end justify-center gap-1.5 shrink-0">
+                        <!-- 动态渲染驻场互动小猫 -->
+                    </div>
+                </div>
+            </div>
+
+            <div id="teaItemsList" class="grid grid-cols-2 gap-2.5 overflow-y-auto cute-scroll pr-1 mb-4">
+                <!-- 动态渲染茶歇摆件 -->
+            </div>
+
+            <button id="closeTeaBtn" class="btn-cute w-full bg-[#F6C87A] hover:bg-[#F2BC61] text-[#5C4B4E] font-extrabold py-2.5 rounded-2xl text-base">
+                返回游戏 🌸
+            </button>
+        </div>
+    </div>
+
+    <!-- 选关弹窗 -->
+    <div id="levelModal" class="hidden fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4">
+        <div class="modal-card bg-[#FDF8F4] rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border-4 border-[#F6C87A]">
+            <div class="text-4xl mb-2">🗺️</div>
+            <h2 class="title-font text-2xl text-[#E27D86] mb-1">选择挑战关卡</h2>
+            <p class="text-xs text-[#938184] font-bold mb-4">不同关卡拥有专属棋盘尺寸与萌猫花色数量</p>
+            <div id="levelListContainer" class="flex flex-col gap-2.5 mb-5 max-h-[55vh] overflow-y-auto cute-scroll pr-1">
+                <!-- 动态生成关卡卡片 -->
+            </div>
+            <button id="closeLevelModalBtn" class="btn-cute w-full bg-[#EFE2D8] hover:bg-[#E4D3C6] text-[#5C4B4E] font-extrabold py-2.5 rounded-2xl text-base">
+                返回游戏
+            </button>
+        </div>
+    </div>
+
+    <!-- 通用提示 / 过关 / 失败弹窗 -->
+    <div id="gameModal" class="hidden fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4">
+        <div class="modal-card bg-[#FDF8F4] rounded-3xl max-w-sm w-full p-6 text-center shadow-2xl border-4 border-[#F29CA3]">
+            <div id="modalIcon" class="text-6xl mb-3">🐱</div>
+            <h2 id="modalTitle" class="title-font text-3xl text-[#E27D86] mb-2">太棒啦！</h2>
+            <p id="modalDesc" class="text-sm text-[#6E5B5E] font-semibold whitespace-pre-line leading-relaxed mb-5">
+                准备好开启治愈的萌猫消除之旅了吗？
+            </p>
+            <button id="modalPrimaryBtn" type="button" class="btn-cute w-full bg-[#F29CA3] hover:bg-[#E27D86] text-white font-extrabold py-3 rounded-2xl text-base">
+                继续游玩 🐾
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 萌猫消消乐 - 治愈女性向增强版
+         * 包含：CSS Grid 稳健棋盘、显眼音效记忆开关、小鱼干收集与茶歇互动舞台、9猫随关卡成长图鉴、樱花星光柔和粒子
+         */
+
+        // ==================== 1. 9种精致萌系小猫咪 SVG 与随关卡解锁定义 ====================
+        const CAT_TYPES = [
+            {
+                id: 0,
+                unlockLevel: 1,
+                name: '大橘 · 团团',
+                tag: '贪吃小暖炉',
+                color: '#F59E56',
+                bg: '#FFF5EB',
+                unlockGoal: 15,
+                feedCost: 12,
+                dailyQuote: '“今天也要记得按时吃饭，烦恼通通吃掉就不见啦~”',
+                secretStory: '团团其实偷偷把最喜欢的半块小鱼干藏在了软垫底下，打算等你累的时候分你一半。',
+                stageReact: '团团一头扎进摆件堆里踩奶：“哇！这个好香好软，我宣布归我啦！”',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full pointer-events-none">
+                    <path d="M18 42 L14 14 L40 28 Z" fill="#FF9F43" stroke="#5C4B4E" stroke-width="4" stroke-linejoin="round"/>
+                    <path d="M82 42 L86 14 L60 28 Z" fill="#FF9F43" stroke="#5C4B4E" stroke-width="4" stroke-linejoin="round"/>
+                    <path d="M21 37 L19 21 L34 29 Z" fill="#FFD1DC"/>
+                    <path d="M79 37 L81 21 L66 29 Z" fill="#FFD1DC"/>
+                    <ellipse cx="50" cy="57" rx="38" ry="33" fill="#FFB366" stroke="#5C4B4E" stroke-width="4"/>
+                    <path d="M44 26 L44 35 M50 25 L50 37 M56 26 L56 35" stroke="#D96B00" stroke-width="3.5" stroke-linecap="round"/>
+                    <ellipse cx="26" cy="63" rx="6" ry="3.5" fill="#FF758F" opacity="0.65"/>
+                    <ellipse cx="74" cy="63" rx="6" ry="3.5" fill="#FF758F" opacity="0.65"/>
+                    <circle cx="34" cy="54" r="5" fill="#5C4B4E"/>
+                    <circle cx="66" cy="54" r="5" fill="#5C4B4E"/>
+                    <circle cx="32.5" cy="52.5" r="1.8" fill="#FFFFFF"/>
+                    <circle cx="64.5" cy="52.5" r="1.8" fill="#FFFFFF"/>
+                    <polygon points="47,61 53,61 50,65" fill="#FF6F91"/>
+                    <path d="M42 68 Q46 73 50 67 Q54 73 58 68" fill="none" stroke="#5C4B4E" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M12 58 L22 60 M12 66 L22 65 M88 58 L78 60 M88 66 L78 65" stroke="#5C4B4E" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>`
+            },
+            {
+                id: 1,
+                unlockLevel: 1,
+                name: '三花 · 桃桃',
+                tag: '社牛小甜心',
+                color: '#F2849B',
+                bg: '#FFF1F4',
+                unlockGoal: 15,
+                feedCost: 12,
+                dailyQuote: '“阳光洒在窗台上的时候，最适合伸一个大大的懒腰啦！”',
+                secretStory: '桃桃每次看到你打开游戏，都会在心里踩奶十下，用粉色肉垫为你送上今日份好运。',
+                stageReact: '桃桃开心地晃起小尾巴：“和茶歇角超配的！快来一起拍张照吧~”',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full pointer-events-none">
+                    <path d="M18 42 L14 14 L40 28 Z" fill="#FF9F43" stroke="#5C4B4E" stroke-width="4" stroke-linejoin="round"/>
+                    <path d="M82 42 L86 14 L60 28 Z" fill="#5C4B4E" stroke="#5C4B4E" stroke-width="4" stroke-linejoin="round"/>
+                    <ellipse cx="50" cy="57" rx="38" ry="33" fill="#FFFFFF" stroke="#5C4B4E" stroke-width="4"/>
+                    <path d="M22 36 Q38 26 45 42 Q32 50 18 45 Z" fill="#FFB366"/>
+                    <path d="M62 28 Q78 32 84 48 Q70 52 60 40 Z" fill="#6D5959"/>
+                    <ellipse cx="26" cy="64" rx="6" ry="3.5" fill="#FF758F" opacity="0.7"/>
+                    <ellipse cx="74" cy="64" rx="6" ry="3.5" fill="#FF758F" opacity="0.7"/>
+                    <circle cx="34" cy="54" r="5" fill="#5C4B4E"/>
+                    <circle cx="32.5" cy="52.5" r="1.8" fill="#FFFFFF"/>
+                    <path d="M60 55 Q66 48 72 55" fill="none" stroke="#5C4B4E" stroke-width="3.5" stroke-linecap="round"/>
+                    <polygon points="47,61 53,61 50,65" fill="#FF6F91"/>
+                    <path d="M43 68 Q50 75 57 68" fill="none" stroke="#5C4B4E" stroke-width="3" stroke-linecap="round"/>
+                </svg>`
+            },
+            {
+                id: 2,
+                unlockLevel: 1,
+                name: '蓝猫 · 团子',
+                tag: '温柔大绅士',
+                color: '#7E96B5',
+                bg: '#F1F5FA',
+                unlockGoal: 15,
+                feedCost: 12,
+                dailyQuote: '“慢慢来也没关系，我会一直在这里安静陪着你。”',
+                secretStory: '团子看起来圆滚滚很沉稳，其实最喜欢追着飘落的樱花瓣转圈圈。',
+                stageReact: '团子慢悠悠蹭了蹭摆件：“呼噜呼噜……这个茶歇角真让人安心。”',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full pointer-events-none">
+                    <path d="M18 42 L15 16 L40 28 Z" fill="#7D8CA3" stroke="#5C4B4E" stroke-width="4" stroke-linejoin="round"/>
+                    <path d="M82 42 L85 16 L60 28 Z" fill="#7D8CA3" stroke="#5C4B4E" stroke-width="4" stroke-linejoin="round"/>
+                    <path d="M21 37 L20 22 L34 29 Z" fill="#B8C4D4"/>
+                    <path d="M79 37 L80 22 L66 29 Z" fill="#B8C4D4"/>
+                    <ellipse cx="50" cy="58" rx="39" ry="33" fill="#8E9AAF" stroke="#5C4B4E" stroke-width="4"/>
+                    <ellipse cx="25" cy="64" rx="5.5" ry="3" fill="#FF8BA7" opacity="0.6"/>
+                    <ellipse cx="75" cy="64" rx="5.5" ry="3" fill="#FF8BA7" opacity="0.6"/>
+                    <circle cx="34" cy="53" r="6.5" fill="#FFB703" stroke="#5C4B4E" stroke-width="2"/>
+                    <circle cx="66" cy="53" r="6.5" fill="#FFB703" stroke="#5C4B4E" stroke-width="2"/>
+                    <circle cx="34" cy="53" r="3.5" fill="#5C4B4E"/>
+                    <circle cx="66" cy="53" r="3.5" fill="#5C4B4E"/>
+                    <circle cx="32.5" cy="51.5" r="1.5" fill="#FFFFFF"/>
+                    <circle cx="64.5" cy="51.5" r="1.5" fill="#FFFFFF"/>
+                    <polygon points="47,62 53,62 50,66" fill="#5C4B4E"/>
+                    <path d="M43 69 Q46.5 73 50 68 Q53.5 73 57 69" fill="none" stroke="#5C4B4E" stroke-width="3" stroke-linecap="round"/>
+                </svg>`
+            },
+            {
+                id: 3,
+                unlockLevel: 1,
+                name: '奶牛 · 奥利奥',
+                tag: '元气小机灵',
+                color: '#5C617A',
+                bg: '#F3F3F7',
+                unlockGoal: 15,
+                feedCost: 12,
+                dailyQuote: '“嘟嘟——快乐列车已发车，所有不开心统统靠边站！”',
+                secretStory: '奥利奥每天晚上都会巡逻一遍你的梦境，把奇怪的梦统统踢走。',
+                stageReact: '奥利奥蹦起半尺高：“发现宝藏摆件！今天也是元气满满的一天！”',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full pointer-events-none">
+                    <path d="M18 42 L14 14 L40 28 Z" fill="#3D3436" stroke="#3D3436" stroke-width="4" stroke-linejoin="round"/>
+                    <path d="M82 42 L86 14 L60 28 Z" fill="#3D3436" stroke="#3D3436" stroke-width="4" stroke-linejoin="round"/>
+                    <ellipse cx="50" cy="57" rx="38" ry="33" fill="#FFFFFF" stroke="#3D3436" stroke-width="4"/>
+                    <path d="M14 48 Q22 24 50 24 Q42 42 14 54 Z" fill="#3D3436"/>
+                    <path d="M86 48 Q78 24 50 24 Q58 42 86 54 Z" fill="#3D3436"/>
+                    <circle cx="34" cy="55" r="5" fill="#3D3436"/>
+                    <circle cx="66" cy="55" r="5" fill="#3D3436"/>
+                    <circle cx="32.5" cy="53.5" r="1.8" fill="#FFFFFF"/>
+                    <circle cx="64.5" cy="53.5" r="1.8" fill="#FFFFFF"/>
+                    <path d="M46 68 Q50 77 54 68 Z" fill="#FF758F" stroke="#3D3436" stroke-width="2"/>
+                    <polygon points="47,61 53,61 50,65" fill="#FF758F"/>
+                    <path d="M42 67 Q50 71 58 67" fill="none" stroke="#3D3436" stroke-width="3" stroke-linecap="round"/>
+                </svg>`
+            },
+            {
+                id: 4,
+                unlockLevel: 2,
+                name: '布偶 · 仙女糖',
+                tag: '软绵绵小公主',
+                color: '#B589D6',
+                bg: '#F8F2FC',
+                unlockGoal: 12,
+                feedCost: 15,
+                dailyQuote: '“你已经做得超级棒啦，给自己泡一杯温热的花茶吧~”',
+                secretStory: '仙女糖蓝宝石般的眼睛里藏着星星，只要你对着屏幕微笑，它就会发出呼噜噜的声音。',
+                stageReact: '仙女糖眨着蓝眼睛：“像童话里的下午茶一样美呢，谢谢你呀~”',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full pointer-events-none">
+                    <path d="M18 42 L14 14 L40 28 Z" fill="#B8A9C9" stroke="#5C4B4E" stroke-width="4" stroke-linejoin="round"/>
+                    <path d="M82 42 L86 14 L60 28 Z" fill="#B8A9C9" stroke="#5C4B4E" stroke-width="4" stroke-linejoin="round"/>
+                    <ellipse cx="50" cy="57" rx="38" ry="33" fill="#FFFFFF" stroke="#5C4B4E" stroke-width="4"/>
+                    <path d="M15 48 Q24 26 48 25 L38 56 L16 62 Z" fill="#C8B6D8"/>
+                    <path d="M85 48 Q76 26 52 25 L62 56 L84 62 Z" fill="#C8B6D8"/>
+                    <ellipse cx="26" cy="64" rx="6" ry="3.5" fill="#FF8BA7" opacity="0.7"/>
+                    <ellipse cx="74" cy="64" rx="6" ry="3.5" fill="#FF8BA7" opacity="0.7"/>
+                    <circle cx="34" cy="54" r="5.5" fill="#4895EF"/>
+                    <circle cx="66" cy="54" r="5.5" fill="#4895EF"/>
+                    <circle cx="32.5" cy="52" r="2" fill="#FFFFFF"/>
+                    <circle cx="64.5" cy="52" r="2" fill="#FFFFFF"/>
+                    <circle cx="36" cy="56" r="1" fill="#FFFFFF"/>
+                    <circle cx="68" cy="56" r="1" fill="#FFFFFF"/>
+                    <polygon points="47,61 53,61 50,65" fill="#FF8BA7"/>
+                    <path d="M43 68 Q46.5 72 50 67 Q53.5 72 57 68" fill="none" stroke="#5C4B4E" stroke-width="2.8" stroke-linecap="round"/>
+                </svg>`
+            },
+            {
+                id: 5,
+                unlockLevel: 2,
+                name: '暹罗 · 摩卡',
+                tag: '傲娇小诗人',
+                color: '#A88267',
+                bg: '#F7F1EB',
+                unlockGoal: 12,
+                feedCost: 15,
+                dailyQuote: '“哼，我才不是特意等你的呢……只是刚好路过看看你。”',
+                secretStory: '摩卡天气一变冷脸蛋就会变深色，其实它最喜欢钻进你刚盖过的暖和被窝里。',
+                stageReact: '摩卡假装淡定地甩了甩尾：“勉、勉强算你布置得还不错吧。”',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full pointer-events-none">
+                    <path d="M16 42 L11 12 L40 27 Z" fill="#5C4033" stroke="#3D2B22" stroke-width="4" stroke-linejoin="round"/>
+                    <path d="M84 42 L89 12 L60 27 Z" fill="#5C4033" stroke="#3D2B22" stroke-width="4" stroke-linejoin="round"/>
+                    <ellipse cx="50" cy="57" rx="38" ry="33" fill="#F3E5D0" stroke="#3D2B22" stroke-width="4"/>
+                    <ellipse cx="50" cy="58" rx="24" ry="18" fill="#6F4E37"/>
+                    <circle cx="36" cy="54" r="5.5" fill="#4CC9F0"/>
+                    <circle cx="64" cy="54" r="5.5" fill="#4CC9F0"/>
+                    <circle cx="36" cy="54" r="2.8" fill="#2B2D42"/>
+                    <circle cx="64" cy="54" r="2.8" fill="#2B2D42"/>
+                    <circle cx="34.5" cy="52.5" r="1.5" fill="#FFFFFF"/>
+                    <circle cx="62.5" cy="52.5" r="1.5" fill="#FFFFFF"/>
+                    <polygon points="47,62 53,62 50,66" fill="#3D2B22"/>
+                    <path d="M44 68 Q50 72 56 68" fill="none" stroke="#F3E5D0" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>`
+            },
+            {
+                id: 6,
+                unlockLevel: 3,
+                name: '奶咖 · 拿铁',
+                tag: '慵懒咖啡师',
+                color: '#C48B5A',
+                bg: '#FBF4EC',
+                unlockGoal: 12,
+                feedCost: 16,
+                dailyQuote: '“加一点点奶泡，再加一点点甜，今天的节奏刚刚好。”',
+                secretStory: '拿铁总喜欢在午后趴在杯垫旁边打盹，梦里全是香浓的焦糖布丁。',
+                stageReact: '拿铁眯起眼笑弯了嘴角：“这个摆件仿佛自带香草奶香呢~”',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full pointer-events-none">
+                    <path d="M18 42 L14 14 L40 28 Z" fill="#D49A6A" stroke="#5C4B4E" stroke-width="4" stroke-linejoin="round"/>
+                    <path d="M82 42 L86 14 L60 28 Z" fill="#D49A6A" stroke="#5C4B4E" stroke-width="4" stroke-linejoin="round"/>
+                    <ellipse cx="50" cy="57" rx="38" ry="33" fill="#F7E6D2" stroke="#5C4B4E" stroke-width="4"/>
+                    <circle cx="34" cy="55" r="4.8" fill="#5C4B4E"/>
+                    <circle cx="66" cy="55" r="4.8" fill="#5C4B4E"/>
+                    <circle cx="32.5" cy="53.5" r="1.6" fill="#FFFFFF"/>
+                    <circle cx="64.5" cy="53.5" r="1.6" fill="#FFFFFF"/>
+                    <ellipse cx="26" cy="64" rx="5.5" ry="3.2" fill="#F4978E" opacity="0.65"/>
+                    <ellipse cx="74" cy="64" rx="5.5" ry="3.2" fill="#F4978E" opacity="0.65"/>
+                    <polygon points="47,61 53,61 50,65" fill="#E07A5F"/>
+                    <path d="M43 68 Q50 74 57 68" fill="none" stroke="#5C4B4E" stroke-width="3" stroke-linecap="round"/>
+                </svg>`
+            },
+            {
+                id: 7,
+                unlockLevel: 4,
+                name: '薄荷 · 抹茶',
+                tag: '森林治愈师',
+                color: '#6CA682',
+                bg: '#EEF7F1',
+                unlockGoal: 12,
+                feedCost: 18,
+                dailyQuote: '“深呼吸，听听风吹过小草的声音，一切都会顺顺利利。”',
+                secretStory: '抹茶的耳尖沾着一点点清甜的抹茶粉，据说闻一闻就能缓解加班疲惫。',
+                stageReact: '抹茶轻轻拍了拍摆件：“哇，连空气都变得甜甜软软的了~”',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full pointer-events-none">
+                    <path d="M18 42 L14 14 L40 28 Z" fill="#88BFA0" stroke="#4A5D52" stroke-width="4" stroke-linejoin="round"/>
+                    <path d="M82 42 L86 14 L60 28 Z" fill="#88BFA0" stroke="#4A5D52" stroke-width="4" stroke-linejoin="round"/>
+                    <ellipse cx="50" cy="57" rx="38" ry="33" fill="#F4FAF6" stroke="#4A5D52" stroke-width="4"/>
+                    <path d="M35 26 Q50 38 65 26 Q54 44 50 44 Q46 44 35 26 Z" fill="#88BFA0"/>
+                    <circle cx="34" cy="55" r="5" fill="#4A5D52"/>
+                    <circle cx="66" cy="55" r="5" fill="#4A5D52"/>
+                    <circle cx="32.5" cy="53.5" r="1.8" fill="#FFFFFF"/>
+                    <circle cx="64.5" cy="53.5" r="1.8" fill="#FFFFFF"/>
+                    <ellipse cx="26" cy="64" rx="5.5" ry="3.2" fill="#F29CA3" opacity="0.65"/>
+                    <ellipse cx="74" cy="64" rx="5.5" ry="3.2" fill="#F29CA3" opacity="0.65"/>
+                    <polygon points="47,61 53,61 50,65" fill="#F29CA3"/>
+                    <path d="M43 68 Q46.5 72 50 67 Q53.5 72 57 68" fill="none" stroke="#4A5D52" stroke-width="2.8" stroke-linecap="round"/>
+                </svg>`
+            },
+            {
+                id: 8,
+                unlockLevel: 5,
+                name: '星云 · 蜜桃',
+                tag: '梦境许愿星',
+                color: '#E07A9F',
+                bg: '#FFF0F6',
+                unlockGoal: 12,
+                feedCost: 20,
+                dailyQuote: '“每一个温柔的小愿望，都会在某个傍晚悄悄发芽。”',
+                secretStory: '蜜桃是第五关解锁的梦境小猫，只要你集齐喜欢的摆件，它就会送你一串星光祝福。',
+                stageReact: '蜜桃转了个圈圈：“叮铃~茶歇小窝又多了一份闪闪发光的幸福！”',
+                svg: `<svg viewBox="0 0 100 100" class="w-full h-full pointer-events-none">
+                    <path d="M18 42 L14 14 L40 28 Z" fill="#F7A8B8" stroke="#5C4B4E" stroke-width="4" stroke-linejoin="round"/>
+                    <path d="M82 42 L86 14 L60 28 Z" fill="#F7A8B8" stroke="#5C4B4E" stroke-width="4" stroke-linejoin="round"/>
+                    <ellipse cx="50" cy="57" rx="38" ry="33" fill="#FFF7FA" stroke="#5C4B4E" stroke-width="4"/>
+                    <circle cx="50" cy="33" r="4.5" fill="#F6C87A"/>
+                    <circle cx="34" cy="54" r="5.5" fill="#5C4B4E"/>
+                    <circle cx="66" cy="54" r="5.5" fill="#5C4B4E"/>
+                    <circle cx="32.5" cy="52" r="2" fill="#FFFFFF"/>
+                    <circle cx="64.5" cy="52" r="2" fill="#FFFFFF"/>
+                    <ellipse cx="26" cy="64" rx="6" ry="3.5" fill="#FF758F" opacity="0.7"/>
+                    <ellipse cx="74" cy="64" rx="6" ry="3.5" fill="#FF758F" opacity="0.7"/>
+                    <polygon points="47,61 53,61 50,65" fill="#FF758F"/>
+                    <path d="M42 68 Q46.5 73.5 50 67.5 Q53.5 73.5 58 68" fill="none" stroke="#5C4B4E" stroke-width="3" stroke-linecap="round"/>
+                </svg>`
+            }
+        ];
+
+        // 茶歇小窝可兑换治愈摆件列表（附带与小猫的互动台词）
+        const TEA_ITEMS = [
+            {
+                id: 'yarn',
+                icon: '🧶',
+                name: '樱花粉毛线球',
+                cost: 10,
+                desc: '滚来滚去超解压的小毛线',
+                catId: 1,
+                interactText: '桃桃用爪爪把毛线球拨得滚来滚去：“咕噜噜~毛线球逃跑啦，快抓住它！”'
+            },
+            {
+                id: 'tea',
+                icon: '🍵',
+                name: '白桃乌龙茶杯',
+                cost: 18,
+                desc: '冒着暖暖香气的午后热茶',
+                catId: 6,
+                interactText: '拿铁凑近白桃乌龙闻了闻：“好清甜的茶香呀，端给最辛苦的你喝一口~”'
+            },
+            {
+                id: 'plant',
+                icon: '🪴',
+                name: '多肉小盆栽',
+                cost: 25,
+                desc: '窗边晒太阳的治愈绿植',
+                catId: 7,
+                interactText: '抹茶轻轻碰了碰多肉叶片：“叶子胖嘟嘟的像小爪子，今天也要好好晒太阳！”'
+            },
+            {
+                id: 'cushion',
+                icon: '🛋️',
+                name: '云朵软绵猫窝',
+                cost: 35,
+                desc: '陷进去就不想起来的云朵垫',
+                catId: 0,
+                interactText: '团团一头栽进云朵猫窝：“软乎乎像踩在棉花糖上……我先躺平三分钟！”'
+            },
+            {
+                id: 'cake',
+                icon: '🍰',
+                name: '草莓奶油小蛋糕',
+                cost: 45,
+                desc: '甜度刚刚好的幸福下午茶',
+                catId: 4,
+                interactText: '仙女糖眼睛亮晶晶盯着草莓蛋糕：“哇！最甜的草莓留给最温柔的你~”'
+            },
+            {
+                id: 'bell',
+                icon: '🎐',
+                name: '晴天樱花风铃',
+                cost: 60,
+                desc: '微风吹过会发出清脆叮当声',
+                catId: 8,
+                interactText: '蜜桃踮起脚尖轻碰樱花风铃：“叮铃铃~风铃在替你许愿，好事马上发生！”'
+            }
+        ];
+
+        // 温柔鼓励气泡文案池
+        const COMBO_PRAISES = [
+            '手感超顺 ✨',
+            '太治愈啦 🌸',
+            '软萌暴击 🐾',
+            '喵星人点赞 💕',
+            '好运连连 🍀',
+            '超级棒呀 🎀'
+        ];
+
+        // ==================== 2. 递进式关卡配置表（随关卡逐步增加小猫种类） ====================
+        const LEVEL_CONFIGS = [
+            { level: 1, rows: 5, cols: 5, catCount: 4, moves: 15, target: 500,  title: '新手热身', desc: '5×5 宽松棋盘 · 4种小猫轻松连消' },
+            { level: 2, rows: 7, cols: 7, catCount: 6, moves: 20, target: 1500, title: '进阶挑战', desc: '7×7 标准棋盘 · 新增布偶与暹罗萌猫' },
+            { level: 3, rows: 8, cols: 8, catCount: 7, moves: 22, target: 2400, title: '喵星乐园', desc: '8×8 满员棋盘 · 新增奶咖拿铁小猫' },
+            { level: 4, rows: 8, cols: 8, catCount: 8, moves: 24, target: 3500, title: '猫爪大师', desc: '8×8 满员棋盘 · 新增薄荷抹茶小猫' },
+            { level: 5, rows: 8, cols: 8, catCount: 9, moves: 26, target: 4800, title: '梦幻猫岛', desc: '8×8 满员棋盘 · 9种萌猫全员登场' }
+        ];
+
+        function getLevelConfig(lvl) {
+            if (lvl <= LEVEL_CONFIGS.length) {
+                return LEVEL_CONFIGS[lvl - 1];
+            }
+            const extra = lvl - LEVEL_CONFIGS.length;
+            return {
+                level: lvl,
+                rows: 8,
+                cols: 8,
+                catCount: Math.min(CAT_TYPES.length, 9),
+                moves: Math.min(28, 26 + Math.floor(extra / 2)),
+                target: 4800 + extra * 1500,
+                title: '无尽挑战',
+                desc: `8×8 满员棋盘 · 第 ${lvl} 关全员萌猫挑战`
+            };
+        }
+
+        // ==================== 3. Web Audio API 可爱治愈音效合成器 ====================
+        class SoundEffects {
+            constructor() {
+                const savedMute = window.__safeStorage.get('kitty_match3_muted');
+                this.enabled = savedMute !== 'true';
+                this.ctx = null;
+            }
+
+            setEnabled(val) {
+                this.enabled = val;
+                window.__safeStorage.set('kitty_match3_muted', (!val).toString());
+            }
+
+            init() {
+                try {
+                    if (!this.ctx) {
+                        const AudioContext = window.AudioContext || window.webkitAudioContext;
+                        if (AudioContext) {
+                            this.ctx = new AudioContext();
+                        }
+                    }
+                    if (this.ctx && this.ctx.state === 'suspended') {
+                        this.ctx.resume().catch(() => {});
+                    }
+                } catch (e) {
+                    this.ctx = null;
+                }
+            }
+
+            playSelect() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(520, now);
+                osc.frequency.exponentialRampToValueAtTime(760, now + 0.08);
+
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.005, now + 0.09);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.09);
+            }
+
+            playSwap() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(340, now);
+                osc.frequency.exponentialRampToValueAtTime(500, now + 0.14);
+
+                gain.gain.setValueAtTime(0.09, now);
+                gain.gain.exponentialRampToValueAtTime(0.005, now + 0.15);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            }
+
+            playInvalid() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(280, now);
+                osc.frequency.linearRampToValueAtTime(210, now + 0.15);
+
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.005, now + 0.16);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.16);
+            }
+
+            playMatch(combo = 1) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const baseFreq = 440 * Math.pow(1.1, Math.min(combo - 1, 7));
+
+                [1, 1.25, 1.5].forEach((mult, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    const start = now + idx * 0.045;
+                    osc.frequency.setValueAtTime(baseFreq * mult, start);
+                    osc.frequency.exponentialRampToValueAtTime(baseFreq * mult * 1.12, start + 0.22);
+
+                    gain.gain.setValueAtTime(0.11, start);
+                    gain.gain.exponentialRampToValueAtTime(0.004, start + 0.26);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.26);
+                });
+
+                if (combo >= 2) {
+                    this.playMeow(now + 0.06);
+                }
+            }
+
+            playFishCollect() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(780, now);
+                osc.frequency.exponentialRampToValueAtTime(1180, now + 0.12);
+
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.004, now + 0.14);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.14);
+            }
+
+            playMeow(startTime = null) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = startTime || this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(560, now);
+                osc.frequency.exponentialRampToValueAtTime(840, now + 0.1);
+                osc.frequency.exponentialRampToValueAtTime(490, now + 0.3);
+
+                gain.gain.setValueAtTime(0.01, now);
+                gain.gain.linearRampToValueAtTime(0.12, now + 0.08);
+                gain.gain.exponentialRampToValueAtTime(0.004, now + 0.32);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.32);
+            }
+
+            playWin() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                const now = this.ctx.currentTime;
+                notes.forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.1);
+                    gain.gain.setValueAtTime(0.13, now + i * 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.004, now + i * 0.1 + 0.36);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.1);
+                    osc.stop(now + i * 0.1 + 0.36);
+                });
+                this.playMeow(now + 0.42);
+            }
+        }
+
+        // ==================== 4. 柔和治愈粒子特效系统 (樱花花瓣、暖光星、爱心气泡、猫爪印) ====================
+        class ParticleSystem {
+            constructor(canvas) {
+                this.canvas = canvas;
+                this.ctx = canvas.getContext('2d');
+                this.particles = [];
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+                this.loop();
+            }
+
+            resize() {
+                if (!this.canvas || !this.canvas.parentElement) return;
+                const rect = this.canvas.parentElement.getBoundingClientRect();
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                this.canvas.width = Math.max(1, Math.round(rect.width * dpr));
+                this.canvas.height = Math.max(1, Math.round(rect.height * dpr));
+                this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                this.logicalWidth = rect.width;
+                this.logicalHeight = rect.height;
+            }
+
+            spawn(x, y, color, count = 10) {
+                const shapes = ['sakura', 'heart', 'bubble', 'paw', 'star'];
+                const softPalette = [color, '#FFB7C5', '#FAD2E1', '#FDE4CF', '#FFF1C9'];
+                for (let i = 0; i < count; i++) {
+                    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.6;
+                    const speed = 1.1 + Math.random() * 2.4;
+                    this.particles.push({
+                        x,
+                        y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed - 1.2,
+                        size: 5.5 + Math.random() * 5.5,
+                        color: softPalette[i % softPalette.length],
+                        alpha: 0.95,
+                        decay: 0.014 + Math.random() * 0.01,
+                        shape: shapes[Math.floor(Math.random() * shapes.length)],
+                        rotation: Math.random() * Math.PI * 2,
+                        vRot: (Math.random() - 0.5) * 0.12,
+                        swayPhase: Math.random() * Math.PI * 2
+                    });
+                }
+            }
+
+            drawSakura(ctx, size) {
+                ctx.beginPath();
+                ctx.moveTo(0, -size);
+                ctx.bezierCurveTo(size * 0.9, -size * 0.8, size * 0.9, size * 0.5, 0, size);
+                ctx.bezierCurveTo(-size * 0.9, size * 0.5, -size * 0.9, -size * 0.8, 0, -size);
+                ctx.fill();
+            }
+
+            drawHeart(ctx, size) {
+                ctx.beginPath();
+                const topCurveHeight = size * 0.3;
+                ctx.moveTo(0, topCurveHeight);
+                ctx.bezierCurveTo(0, 0, -size, 0, -size, topCurveHeight);
+                ctx.bezierCurveTo(-size, (size + topCurveHeight) / 2, 0, size, 0, size * 1.2);
+                ctx.bezierCurveTo(0, size, size, (size + topCurveHeight) / 2, size, topCurveHeight);
+                ctx.bezierCurveTo(size, 0, 0, 0, 0, topCurveHeight);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            drawPaw(ctx, size) {
+                ctx.beginPath();
+                ctx.ellipse(0, size * 0.25, size * 0.55, size * 0.42, 0, 0, Math.PI * 2);
+                ctx.fill();
+                const toes = [
+                    { dx: -size * 0.52, dy: -size * 0.3 },
+                    { dx: 0, dy: -size * 0.52 },
+                    { dx: size * 0.52, dy: -size * 0.3 }
+                ];
+                toes.forEach(t => {
+                    ctx.beginPath();
+                    ctx.arc(t.dx, t.dy, size * 0.24, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+
+            drawBubble(ctx, size) {
+                ctx.beginPath();
+                ctx.arc(0, 0, size * 0.75, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = 'rgba(255,255,255,0.65)';
+                ctx.beginPath();
+                ctx.arc(-size * 0.25, -size * 0.25, size * 0.22, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            drawStar(ctx, radius) {
+                ctx.beginPath();
+                for (let i = 0; i < 5; i++) {
+                    ctx.lineTo(
+                        Math.cos(((18 + i * 72) * Math.PI) / 180) * radius,
+                        -Math.sin(((18 + i * 72) * Math.PI) / 180) * radius
+                    );
+                    ctx.lineTo(
+                        Math.cos(((54 + i * 72) * Math.PI) / 180) * (radius * 0.45),
+                        -Math.sin(((54 + i * 72) * Math.PI) / 180) * (radius * 0.45)
+                    );
+                }
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            loop() {
+                const w = this.logicalWidth || this.canvas.width;
+                const h = this.logicalHeight || this.canvas.height;
+                this.ctx.clearRect(0, 0, w, h);
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.swayPhase += 0.08;
+                    p.x += p.vx + Math.sin(p.swayPhase) * 0.45;
+                    p.y += p.vy;
+                    p.vy += 0.055;
+                    p.alpha -= p.decay;
+                    p.rotation += p.vRot;
+
+                    if (p.alpha <= 0) {
+                        this.particles.splice(i, 1);
+                        continue;
+                    }
+
+                    this.ctx.save();
+                    this.ctx.translate(p.x, p.y);
+                    this.ctx.rotate(p.rotation);
+                    this.ctx.globalAlpha = Math.max(0, p.alpha);
+                    this.ctx.fillStyle = p.color;
+
+                    if (p.shape === 'sakura') {
+                        this.drawSakura(this.ctx, p.size * 0.9);
+                    } else if (p.shape === 'heart') {
+                        this.drawHeart(this.ctx, p.size * 0.8);
+                    } else if (p.shape === 'paw') {
+                        this.drawPaw(this.ctx, p.size * 0.85);
+                    } else if (p.shape === 'bubble') {
+                        this.drawBubble(this.ctx, p.size * 0.85);
+                    } else {
+                        this.drawStar(this.ctx, p.size * 0.95);
+                    }
+                    this.ctx.restore();
+                }
+                requestAnimationFrame(() => this.loop());
+            }
+        }
+
+        // ==================== 5. 萌猫消消乐核心游戏引擎 ====================
+        class KittyMatch3Game {
+            constructor() {
+                // 棋盘动态参数
+                this.rows = 5;
+                this.cols = 5;
+                this.catCount = 4;
+                this.board = [];
+                this.slots = [];
+
+                // 游戏状态
+                this.level = 1;
+                this.levelConfig = getLevelConfig(1);
+                this.score = 0;
+                this.levelStartScore = 0;
+                this.bestScore = parseInt(window.__safeStorage.get('kitty_match3_best', '0'), 10) || 0;
+                this.moves = 15;
+                this.targetScore = 500;
+
+                // 持久化小鱼干、猫咪图鉴与茶歇小窝数据
+                this.fishCount = parseInt(window.__safeStorage.get('kitty_match3_fish', '0'), 10) || 0;
+                this.catStats = this.loadCatStats();
+                this.unlockedTeaItems = this.loadUnlockedTeaItems();
+
+                // 交互状态
+                this.isLocked = false;
+                this.selectedPos = null;
+                this.pointerOrigin = null;
+                this.hintPositions = [];
+
+                // DOM 引用
+                this.gridBoardEl = document.getElementById('gridBoard');
+                this.floatingLayerEl = document.getElementById('floatingLayer');
+                this.sound = new SoundEffects();
+                this.particles = new ParticleSystem(document.getElementById('particleCanvas'));
+
+                this.syncSoundButtonUI();
+                this.renderMiniShelf();
+                this.checkDexNotification();
+                this.bindGlobalEvents();
+                this.startLevel(1, true);
+            }
+
+            // 读取或初始化 6 只猫咪图鉴进度
+            loadCatStats() {
+                try {
+                    const raw = window.__safeStorage.get('kitty_match3_cat_stats');
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (Array.isArray(parsed) && parsed.length === CAT_TYPES.length) {
+                            return parsed;
+                        }
+                    }
+                } catch (e) {}
+                return CAT_TYPES.map(() => ({ cleared: 0, unlocked: false }));
+            }
+
+            loadUnlockedTeaItems() {
+                try {
+                    const raw = window.__safeStorage.get('kitty_match3_tea', '[]');
+                    const parsed = JSON.parse(raw);
+                    return Array.isArray(parsed) ? parsed : [];
+                } catch (e) {
+                    return [];
+                }
+            }
+
+            saveCollectionData() {
+                window.__safeStorage.set('kitty_match3_fish', this.fishCount.toString());
+                window.__safeStorage.set('kitty_match3_cat_stats', JSON.stringify(this.catStats));
+                window.__safeStorage.set('kitty_match3_tea', JSON.stringify(this.unlockedTeaItems));
+            }
+
+            // 同步顶部显眼音效胶囊开关的外观
+            syncSoundButtonUI() {
+                const btn = document.getElementById('soundToggleBtn');
+                const iconEl = document.getElementById('soundIcon');
+                const labelEl = document.getElementById('soundLabel');
+                if (this.sound.enabled) {
+                    iconEl.textContent = '🔊';
+                    labelEl.textContent = '音效已开';
+                    btn.className = 'btn-cute bg-[#FFF0F2] hover:bg-[#FFE4E8] px-3 py-1.5 rounded-full flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-[#D66874] border-2 border-[#F8C8CE]';
+                } else {
+                    iconEl.textContent = '🔇';
+                    labelEl.textContent = '静音模式';
+                    btn.className = 'btn-cute bg-[#F3EFEA] hover:bg-[#EAE3DC] px-3 py-1.5 rounded-full flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-[#8C7A7E] border-2 border-[#DFD5CD]';
+                }
+            }
+
+            // 绑定控制按钮与统一的 Pointer Events 交互
+            bindGlobalEvents() {
+                const soundBtn = document.getElementById('soundToggleBtn');
+                soundBtn.addEventListener('click', () => {
+                    this.sound.setEnabled(!this.sound.enabled);
+                    this.syncSoundButtonUI();
+                    if (this.sound.enabled) this.sound.playSelect();
+                });
+
+                document.getElementById('dexBtn').addEventListener('click', () => {
+                    this.sound.playSelect();
+                    this.openDexModal();
+                });
+                document.getElementById('closeDexBtn').addEventListener('click', () => {
+                    this.sound.playSelect();
+                    document.getElementById('dexModal').classList.add('hidden');
+                });
+
+                document.getElementById('fishJarBtn').addEventListener('click', () => {
+                    this.sound.playSelect();
+                    this.openTeaCornerModal();
+                });
+                document.getElementById('closeTeaBtn').addEventListener('click', () => {
+                    this.sound.playSelect();
+                    document.getElementById('teaCornerModal').classList.add('hidden');
+                });
+
+                document.getElementById('hintBtn').addEventListener('click', () => this.showHint());
+                document.getElementById('restartLevelBtn').addEventListener('click', () => {
+                    this.sound.playSelect();
+                    this.score = this.levelStartScore;
+                    this.startLevel(this.level, false);
+                });
+
+                document.getElementById('levelSelectBtn').addEventListener('click', () => {
+                    this.sound.playSelect();
+                    this.openLevelSelectModal();
+                });
+                document.getElementById('closeLevelModalBtn').addEventListener('click', () => {
+                    this.sound.playSelect();
+                    document.getElementById('levelModal').classList.add('hidden');
+                });
+
+                const shareLinkBtn = document.getElementById('shareLinkBtn');
+                if (shareLinkBtn) {
+                    shareLinkBtn.addEventListener('click', () => {
+                        this.sound.playSelect();
+                        const currentUrl = window.location.href || '';
+                        const isHttp = currentUrl.startsWith('http://') || currentUrl.startsWith('https://');
+                        const tipText = isHttp
+                            ? `当前页面地址：\n${currentUrl}\n\n你可以直接复制该链接发到微信打开游玩；若为本地预览地址，可将右侧代码保存为 index.html 后上传至 GitHub Pages / Vercel / Netlify 即可获得永久微信可打开的 https:// 链接。`
+                            : `微信直接打开需要一个公网 https:// 网页链接哦~\n\n最省事的 3 步：\n1. 保存本页源码为 index.html\n2. 打开 vercel.com 或 github.com 新建静态页并拖入 index.html\n3. 拿到生成的 https:// 链接发给微信好友即可直接点开游玩！`;
+
+                        this.showModal(
+                            '🔗',
+                            '微信打开链接说明',
+                            tipText,
+                            isHttp ? '复制当前链接 📋' : '我知道啦 🐾',
+                            () => {
+                                if (isHttp && currentUrl) {
+                                    this.copyTextFallback(currentUrl);
+                                }
+                                this.hideModal();
+                            }
+                        );
+                    });
+                }
+
+                const mobileGuideBtn = document.getElementById('mobileGuideBtn');
+                if (mobileGuideBtn) {
+                    mobileGuideBtn.addEventListener('click', () => {
+                        this.sound.playSelect();
+                        this.showModal(
+                            '📱',
+                            '手机网页畅玩指南',
+                            '1. 直接用 Safari / Chrome / 微信 / 夸克等手机浏览器打开本页面即可流畅游玩。\n2. 滑动猫咪时手指轻扫一格即可交换，已屏蔽页面下拉刷新干扰。\n3. iPhone 点底部【分享】→【添加到主屏幕】，安卓点浏览器菜单【添加到主屏幕】，就能像独立小 App 一样随时打开啦~',
+                            '去摸鱼消消乐 🐾',
+                            () => this.hideModal()
+                        );
+                    });
+                }
+
+                document.getElementById('helpBtn').addEventListener('click', () => {
+                    this.sound.playSelect();
+                    this.showModal(
+                        '🐾',
+                        '萌猫消消乐 · 治愈指南',
+                        '1. 点击或滑动交换两只相邻的小猫咪。\n2. 3只及以上相同花色小猫连成横排或竖排即可消除并收获金色小鱼干 🐟！\n3. 4连消或连续触发连击（Combo）可获得更高得分与更多小鱼干。\n4. 点击顶部【🐟 小窝】可用小鱼干兑换茶歇角摆件，点击【📖 猫咪图鉴】解锁每只小猫的秘密语录~',
+                        '我知道啦 🐱',
+                        () => this.hideModal()
+                    );
+                });
+
+                // 棋盘统一 pointerdown / pointermove / pointerup
+                this.gridBoardEl.addEventListener('pointerdown', (e) => {
+                    if (this.isLocked) return;
+                    const slot = e.target.closest('.grid-slot');
+                    if (!slot) return;
+
+                    const r = parseInt(slot.dataset.r, 10);
+                    const c = parseInt(slot.dataset.c, 10);
+                    this.pointerOrigin = { r, c, x: e.clientX, y: e.clientY, swiped: false };
+                });
+
+                window.addEventListener('pointermove', (e) => {
+                    if (!this.pointerOrigin || this.pointerOrigin.swiped || this.isLocked) return;
+
+                    const dx = e.clientX - this.pointerOrigin.x;
+                    const dy = e.clientY - this.pointerOrigin.y;
+                    const threshold = 22;
+
+                    if (Math.abs(dx) > threshold || Math.abs(dy) > threshold) {
+                        this.pointerOrigin.swiped = true;
+                        let targetR = this.pointerOrigin.r;
+                        let targetC = this.pointerOrigin.c;
+
+                        if (Math.abs(dx) > Math.abs(dy)) {
+                            targetC += dx > 0 ? 1 : -1;
+                        } else {
+                            targetR += dy > 0 ? 1 : -1;
+                        }
+
+                        if (this.inBounds(targetR, targetC)) {
+                            this.clearSelectionAndHints();
+                            this.attemptSwap(
+                                { r: this.pointerOrigin.r, c: this.pointerOrigin.c },
+                                { r: targetR, c: targetC }
+                            );
+                        }
+                        this.pointerOrigin = null;
+                    }
+                });
+
+                window.addEventListener('pointerup', () => {
+                    if (!this.pointerOrigin) return;
+                    if (!this.pointerOrigin.swiped && !this.isLocked) {
+                        this.handleSlotClick(this.pointerOrigin.r, this.pointerOrigin.c);
+                    }
+                    this.pointerOrigin = null;
+                });
+            }
+
+            // 打开选关弹窗
+            openLevelSelectModal() {
+                const container = document.getElementById('levelListContainer');
+                container.innerHTML = '';
+                LEVEL_CONFIGS.forEach((cfg) => {
+                    const isCurrent = cfg.level === this.level;
+                    const btn = document.createElement('button');
+                    btn.className = `btn-cute w-full p-3 rounded-2xl border-2 text-left flex items-center justify-between ${
+                        isCurrent
+                            ? 'bg-[#FFF0F2] border-[#E27D86]'
+                            : 'bg-white border-[#EFE2D8] hover:border-[#F6C87A]'
+                    }`;
+                    btn.innerHTML = `
+                        <div>
+                            <div class="font-extrabold text-base text-[#5C4B4E] flex items-center gap-2">
+                                <span>第 ${cfg.level} 关 · ${cfg.title}</span>
+                                <span class="text-xs px-2 py-0.5 rounded-full bg-[#F6C87A] text-[#5C4B4E]">${cfg.rows}×${cfg.cols}</span>
+                            </div>
+                            <div class="text-xs text-[#938184] font-semibold mt-0.5">${cfg.desc} · 目标 ${cfg.target} 分</div>
+                        </div>
+                        <span class="text-lg">${isCurrent ? '📍' : '🐾'}</span>
+                    `;
+                    btn.addEventListener('click', () => {
+                        this.sound.playSelect();
+                        document.getElementById('levelModal').classList.add('hidden');
+                        this.score = 0;
+                        this.startLevel(cfg.level, true);
+                    });
+                    container.appendChild(btn);
+                });
+                document.getElementById('levelModal').classList.remove('hidden');
+            }
+
+            // 构建 CSS Grid 网格DOM结构
+            buildGridDOM() {
+                this.gridBoardEl.innerHTML = '';
+                this.gridBoardEl.style.gridTemplateColumns = `repeat(${this.cols}, minmax(0, 1fr))`;
+                this.gridBoardEl.style.gridTemplateRows = `repeat(${this.rows}, minmax(0, 1fr))`;
+                this.gridBoardEl.style.gap = this.rows <= 5 ? '9px' : (this.rows <= 7 ? '6px' : '5px');
+
+                this.slots = Array.from({ length: this.rows }, () => Array(this.cols).fill(null));
+
+                for (let r = 0; r < this.rows; r++) {
+                    for (let c = 0; c < this.cols; c++) {
+                        const slot = document.createElement('div');
+                        slot.className = 'grid-slot';
+                        slot.dataset.r = r;
+                        slot.dataset.c = c;
+                        this.gridBoardEl.appendChild(slot);
+                        this.slots[r][c] = slot;
+                    }
+                }
+            }
+
+            // 初始化指定关卡
+            startLevel(lvl, resetScore = false) {
+                this.level = lvl;
+                this.levelConfig = getLevelConfig(lvl);
+                this.rows = this.levelConfig.rows;
+                this.cols = this.levelConfig.cols;
+                this.catCount = this.levelConfig.catCount;
+                this.moves = this.levelConfig.moves;
+
+                if (resetScore) {
+                    this.score = 0;
+                }
+                this.levelStartScore = this.score;
+                this.targetScore = this.levelStartScore + this.levelConfig.target;
+
+                this.isLocked = false;
+                this.selectedPos = null;
+                this.pointerOrigin = null;
+                this.hintPositions = [];
+
+                this.buildGridDOM();
+                this.generateValidBoard();
+                this.renderAllPieces();
+                this.updateUI();
+                this.particles.resize();
+            }
+
+            // 生成无初始三连且至少有一步可消的有效棋盘
+            generateValidBoard() {
+                let valid = false;
+                while (!valid) {
+                    this.board = Array.from({ length: this.rows }, () => Array(this.cols).fill(0));
+                    for (let r = 0; r < this.rows; r++) {
+                        for (let c = 0; c < this.cols; c++) {
+                            let candidates = Array.from({ length: this.catCount }, (_, i) => i);
+                            if (c >= 2 && this.board[r][c - 1] === this.board[r][c - 2]) {
+                                candidates = candidates.filter(t => t !== this.board[r][c - 1]);
+                            }
+                            if (r >= 2 && this.board[r - 1][c] === this.board[r - 2][c]) {
+                                candidates = candidates.filter(t => t !== this.board[r - 1][c]);
+                            }
+                            this.board[r][c] = candidates[Math.floor(Math.random() * candidates.length)];
+                        }
+                    }
+                    if (this.findAllPossibleMoves().length > 0) {
+                        valid = true;
+                    }
+                }
+            }
+
+            // 将当前 board 状态同步渲染到对应网格槽位中
+            renderAllPieces() {
+                for (let r = 0; r < this.rows; r++) {
+                    for (let c = 0; c < this.cols; c++) {
+                        const slot = this.slots[r][c];
+                        slot.innerHTML = '';
+                        const type = this.board[r][c];
+                        if (type !== null && type !== undefined) {
+                            const piece = this.createCatPieceElement(type);
+                            slot.appendChild(piece);
+                        }
+                    }
+                }
+            }
+
+            createCatPieceElement(type) {
+                const piece = document.createElement('div');
+                piece.className = 'cat-piece';
+                piece.innerHTML = CAT_TYPES[type].svg;
+                return piece;
+            }
+
+            inBounds(r, c) {
+                return r >= 0 && r < this.rows && c >= 0 && c < this.cols;
+            }
+
+            isAdjacent(a, b) {
+                return Math.abs(a.r - b.r) + Math.abs(a.c - b.c) === 1;
+            }
+
+            clearSelectionAndHints() {
+                this.selectedPos = null;
+                this.hintPositions = [];
+                this.gridBoardEl.querySelectorAll('.cat-piece').forEach(el => {
+                    el.classList.remove('selected', 'hint');
+                });
+            }
+
+            // 处理点击格子逻辑
+            handleSlotClick(r, c) {
+                const clickedPiece = this.slots[r][c].querySelector('.cat-piece');
+                if (!clickedPiece) return;
+
+                if (!this.selectedPos) {
+                    this.clearSelectionAndHints();
+                    this.selectedPos = { r, c };
+                    clickedPiece.classList.add('selected');
+                    this.sound.playSelect();
+                    return;
+                }
+
+                if (this.selectedPos.r === r && this.selectedPos.c === c) {
+                    this.clearSelectionAndHints();
+                    this.sound.playSelect();
+                    return;
+                }
+
+                if (this.isAdjacent(this.selectedPos, { r, c })) {
+                    const first = { ...this.selectedPos };
+                    this.clearSelectionAndHints();
+                    this.attemptSwap(first, { r, c });
+                } else {
+                    this.clearSelectionAndHints();
+                    this.selectedPos = { r, c };
+                    clickedPiece.classList.add('selected');
+                    this.sound.playSelect();
+                }
+            }
+
+            // 执行平滑位移动画
+            animatePieceMove(piece, dx, dy, duration = 200) {
+                return new Promise(resolve => {
+                    if (!piece) {
+                        resolve();
+                        return;
+                    }
+                    piece.style.transition = `transform ${duration}ms cubic-bezier(0.34, 1.56, 0.64, 1)`;
+                    piece.style.transform = `translate(${dx}px, ${dy}px)`;
+                    setTimeout(() => {
+                        piece.style.transition = '';
+                        piece.style.transform = '';
+                        resolve();
+                    }, duration);
+                });
+            }
+
+            // 尝试交换两只相邻小猫咪
+            async attemptSwap(posA, posB) {
+                if (this.isLocked) return;
+                this.isLocked = true;
+                this.sound.playSwap();
+
+                const slotA = this.slots[posA.r][posA.c];
+                const slotB = this.slots[posB.r][posB.c];
+                const pieceA = slotA.querySelector('.cat-piece');
+                const pieceB = slotB.querySelector('.cat-piece');
+
+                const rectA = slotA.getBoundingClientRect();
+                const rectB = slotB.getBoundingClientRect();
+                const dx = rectB.left - rectA.left;
+                const dy = rectB.top - rectA.top;
+
+                await Promise.all([
+                    this.animatePieceMove(pieceA, dx, dy, 210),
+                    this.animatePieceMove(pieceB, -dx, -dy, 210)
+                ]);
+
+                const temp = this.board[posA.r][posA.c];
+                this.board[posA.r][posA.c] = this.board[posB.r][posB.c];
+                this.board[posB.r][posB.c] = temp;
+                this.renderAllPieces();
+
+                const matches = this.findMatches();
+                if (matches.length === 0) {
+                    this.sound.playInvalid();
+                    const newPieceA = slotA.querySelector('.cat-piece');
+                    const newPieceB = slotB.querySelector('.cat-piece');
+                    await Promise.all([
+                        this.animatePieceMove(newPieceA, dx, dy, 190),
+                        this.animatePieceMove(newPieceB, -dx, -dy, 190)
+                    ]);
+                    const revert = this.board[posA.r][posA.c];
+                    this.board[posA.r][posA.c] = this.board[posB.r][posB.c];
+                    this.board[posB.r][posB.c] = revert;
+                    this.renderAllPieces();
+
+                    this.isLocked = false;
+                    return;
+                }
+
+                this.moves--;
+                this.updateUI();
+                await this.processCascadeMatches(matches);
+
+                if (this.score < this.targetScore && this.moves > 0) {
+                    if (this.findAllPossibleMoves().length === 0) {
+                        await this.shuffleBoard();
+                    }
+                }
+
+                this.isLocked = false;
+                this.checkGameState();
+            }
+
+            // 查找当前棋盘所有横竖 3 连及以上匹配
+            findMatches() {
+                const matchedSet = new Set();
+                const matchGroups = [];
+
+                for (let r = 0; r < this.rows; r++) {
+                    let c = 0;
+                    while (c < this.cols) {
+                        const type = this.board[r][c];
+                        if (type === null) { c++; continue; }
+                        let len = 1;
+                        while (c + len < this.cols && this.board[r][c + len] === type) {
+                            len++;
+                        }
+                        if (len >= 3) {
+                            const group = [];
+                            for (let k = 0; k < len; k++) {
+                                matchedSet.add(`${r},${c + k}`);
+                                group.push({ r, c: c + k });
+                            }
+                            matchGroups.push(group);
+                        }
+                        c += len;
+                    }
+                }
+
+                for (let c = 0; c < this.cols; c++) {
+                    let r = 0;
+                    while (r < this.rows) {
+                        const type = this.board[r][c];
+                        if (type === null) { r++; continue; }
+                        let len = 1;
+                        while (r + len < this.rows && this.board[r + len][c] === type) {
+                            len++;
+                        }
+                        if (len >= 3) {
+                            const group = [];
+                            for (let k = 0; k < len; k++) {
+                                matchedSet.add(`${r + k},${c}`);
+                                group.push({ r: r + k, c });
+                            }
+                            matchGroups.push(group);
+                        }
+                        r += len;
+                    }
+                }
+
+                const positions = Array.from(matchedSet).map(key => {
+                    const [r, c] = key.split(',').map(Number);
+                    return { r, c };
+                });
+
+                return {
+                    length: positions.length,
+                    positions,
+                    groups: matchGroups
+                };
+            }
+
+            // 连锁消除、下落与补充新猫咪主循环
+            async processCascadeMatches(initialMatches) {
+                let combo = 1;
+                let currentMatches = initialMatches;
+
+                while (currentMatches.length > 0) {
+                    this.sound.playMatch(combo);
+
+                    let basePoints = currentMatches.length * 30;
+                    currentMatches.groups.forEach(g => {
+                        if (g.length === 4) basePoints += 60;
+                        if (g.length >= 5) basePoints += 150;
+                    });
+                    const gainedScore = Math.round(basePoints * (1 + (combo - 1) * 0.5));
+                    this.addScore(gainedScore);
+
+                    const centerPos = currentMatches.positions[Math.floor(currentMatches.positions.length / 2)];
+                    let labelText = `+${gainedScore}`;
+                    if (combo >= 2) {
+                        const praise = COMBO_PRAISES[(combo - 2) % COMBO_PRAISES.length];
+                        labelText = `${praise} ${combo}连击 +${gainedScore}`;
+                    } else if (currentMatches.groups.some(g => g.length >= 4)) {
+                        labelText = `超治愈 ✨ +${gainedScore}`;
+                    }
+                    this.showFloatingText(centerPos.r, centerPos.c, labelText, combo >= 2 ? '#E27D86' : '#E09A3E');
+
+                    const boardRect = this.gridBoardEl.getBoundingClientRect();
+                    const fishRewardTotal = Math.max(1, Math.floor(currentMatches.length / 3) + (combo >= 2 ? combo - 1 : 0));
+                    let spawnedFishCount = 0;
+
+                    currentMatches.positions.forEach(({ r, c }) => {
+                        const slot = this.slots[r][c];
+                        const piece = slot.querySelector('.cat-piece');
+                        const type = this.board[r][c];
+                        if (piece && type !== null) {
+                            this.recordCatCleared(type, 1);
+
+                            piece.classList.add('matched');
+                            const slotRect = slot.getBoundingClientRect();
+                            const cx = slotRect.left - boardRect.left + slotRect.width / 2;
+                            const cy = slotRect.top - boardRect.top + slotRect.height / 2;
+                            this.particles.spawn(cx, cy, CAT_TYPES[type].color, combo >= 2 ? 14 : 9);
+
+                            if (spawnedFishCount < fishRewardTotal) {
+                                spawnedFishCount++;
+                                const screenX = slotRect.left + slotRect.width / 2;
+                                const screenY = slotRect.top + slotRect.height / 2;
+                                this.flyFishToJar(screenX, screenY, 1);
+                            }
+                        }
+                    });
+
+                    await this.wait(310);
+
+                    currentMatches.positions.forEach(({ r, c }) => {
+                        this.board[r][c] = null;
+                    });
+
+                    const fallPlans = [];
+                    for (let c = 0; c < this.cols; c++) {
+                        let emptyCount = 0;
+                        for (let r = this.rows - 1; r >= 0; r--) {
+                            if (this.board[r][c] === null) {
+                                emptyCount++;
+                            } else if (emptyCount > 0) {
+                                const targetR = r + emptyCount;
+                                this.board[targetR][c] = this.board[r][c];
+                                this.board[r][c] = null;
+                                fallPlans.push({ toR: targetR, c, dropRows: emptyCount });
+                            }
+                        }
+                        for (let i = 0; i < emptyCount; i++) {
+                            const newType = Math.floor(Math.random() * this.catCount);
+                            this.board[i][c] = newType;
+                            fallPlans.push({ toR: i, c, dropRows: emptyCount + 0.6 });
+                        }
+                    }
+
+                    this.renderAllPieces();
+
+                    const sampleSlotH = this.slots[0][0].getBoundingClientRect().height + (this.rows <= 5 ? 9 : 6);
+                    fallPlans.forEach(({ toR, c, dropRows }) => {
+                        const piece = this.slots[toR][c].querySelector('.cat-piece');
+                        if (piece) {
+                            piece.style.transform = `translateY(${-dropRows * sampleSlotH}px)`;
+                        }
+                    });
+
+                    this.gridBoardEl.getBoundingClientRect();
+
+                    fallPlans.forEach(({ toR, c }) => {
+                        const piece = this.slots[toR][c].querySelector('.cat-piece');
+                        if (piece) {
+                            piece.style.transition = 'transform 260ms cubic-bezier(0.25, 1.15, 0.5, 1)';
+                            piece.style.transform = 'translateY(0)';
+                        }
+                    });
+
+                    await this.wait(270);
+
+                    fallPlans.forEach(({ toR, c }) => {
+                        const piece = this.slots[toR][c].querySelector('.cat-piece');
+                        if (piece) {
+                            piece.style.transition = '';
+                            piece.style.transform = '';
+                        }
+                    });
+
+                    combo++;
+                    currentMatches = this.findMatches();
+                }
+            }
+
+            // 累计对应猫咪消除数并检查图鉴解锁
+            recordCatCleared(catTypeId, count) {
+                const stat = this.catStats[catTypeId];
+                const info = CAT_TYPES[catTypeId];
+                if (!stat || !info) return;
+
+                stat.cleared += count;
+                if (!stat.unlocked && stat.cleared >= info.unlockGoal) {
+                    stat.unlocked = true;
+                    this.showFloatingText(Math.floor(this.rows / 2), Math.floor(this.cols / 2), `🎉 解锁图鉴：${info.name}！`, '#D65A68');
+                }
+                this.saveCollectionData();
+                this.checkDexNotification();
+            }
+
+            // 金色小鱼干飞入顶部“小鱼干罐子”的柔和抛物线动画
+            flyFishToJar(startX, startY, fishAmount = 1) {
+                const jarEl = document.getElementById('fishJarBtn');
+                if (!jarEl) {
+                    this.addFish(fishAmount);
+                    return;
+                }
+                const jarRect = jarEl.getBoundingClientRect();
+                const targetX = jarRect.left + jarRect.width / 2;
+                const targetY = jarRect.top + jarRect.height / 2;
+
+                const fishEl = document.createElement('div');
+                fishEl.className = 'flying-fish';
+                fishEl.textContent = '🐟';
+                fishEl.style.left = `${startX}px`;
+                fishEl.style.top = `${startY}px`;
+                fishEl.style.transform = 'translate(-50%, -50%) scale(0.7)';
+                document.body.appendChild(fishEl);
+
+                fishEl.getBoundingClientRect();
+                const dx = targetX - startX;
+                const dy = targetY - startY;
+                fishEl.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.1) rotate(25deg)`;
+                fishEl.style.opacity = '0.85';
+
+                setTimeout(() => {
+                    fishEl.remove();
+                    this.addFish(fishAmount);
+                    this.sound.playFishCollect();
+                    jarEl.classList.remove('jar-bounce');
+                    void jarEl.offsetWidth;
+                    jarEl.classList.add('jar-bounce');
+                }, 620);
+            }
+
+            addFish(amount) {
+                this.fishCount += amount;
+                this.saveCollectionData();
+                this.updateUI();
+                this.checkDexNotification();
+            }
+
+            // 检查是否有可解锁的猫咪图鉴并显示小红点提示
+            checkDexNotification() {
+                const hasUnlockable = CAT_TYPES.some((cat, idx) => {
+                    const stat = this.catStats[idx];
+                    return stat && !stat.unlocked && (stat.cleared >= cat.unlockGoal || this.fishCount >= cat.feedCost);
+                });
+                const pingDot = document.getElementById('dexRedDot');
+                const staticDot = document.getElementById('dexRedDotStatic');
+                if (pingDot && staticDot) {
+                    pingDot.classList.toggle('hidden', !hasUnlockable);
+                    staticDot.classList.toggle('hidden', !hasUnlockable);
+                }
+            }
+
+            // 打开并渲染《萌猫治愈图鉴》
+            openDexModal() {
+                document.getElementById('dexModalFishCount').textContent = this.fishCount;
+                const listEl = document.getElementById('dexCardList');
+                listEl.innerHTML = '';
+
+                CAT_TYPES.forEach((cat, idx) => {
+                    const stat = this.catStats[idx] || { cleared: 0, unlocked: false };
+                    const isUnlocked = stat.unlocked || stat.cleared >= cat.unlockGoal;
+                    if (isUnlocked && !stat.unlocked) {
+                        stat.unlocked = true;
+                        this.saveCollectionData();
+                    }
+                    const canFeedUnlock = !isUnlocked && this.fishCount >= cat.feedCost;
+                    const pct = Math.min(100, Math.round((stat.cleared / cat.unlockGoal) * 100));
+
+                    const card = document.createElement('div');
+                    card.className = `rounded-2xl p-3 border-2 flex items-start gap-3 transition-colors ${
+                        isUnlocked ? 'bg-white border-[#F5D5D8]' : 'bg-[#FAF3EE] border-[#EAE0D8]'
+                    }`;
+                    card.style.backgroundColor = isUnlocked ? cat.bg : '#FAF3EE';
+
+                    card.innerHTML = `
+                        <div class="w-14 h-14 rounded-2xl bg-white border border-[#EFE2D8] p-1.5 shrink-0 flex items-center justify-center ${
+                            isUnlocked ? '' : 'opacity-75 grayscale-[35%]'
+                        }">
+                            ${cat.svg}
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-1 flex-wrap">
+                                <div class="font-extrabold text-sm text-[#5C4B4E] flex items-center gap-1.5">
+                                    <span>${cat.name}</span>
+                                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-white/90 text-[#8C7478] border border-[#EFE2D8]">第${cat.unlockLevel}关解锁登场</span>
+                                </div>
+                                <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full ${
+                                    isUnlocked ? 'bg-[#EAF5EC] text-[#4F8758]' : 'bg-[#FFF1D6] text-[#B87A28]'
+                                }">
+                                    ${isUnlocked ? '已点亮 ✓' : `${cat.tag}`}
+                                </span>
+                            </div>
+                            <p class="text-xs text-[#6E5B5E] font-semibold mt-1 leading-relaxed">
+                                ${isUnlocked ? `${cat.dailyQuote}\n<span class="text-[11px] text-[#C96E7A] font-bold">💌 秘密小签：${cat.secretStory}</span>` : `“${cat.dailyQuote}”`}
+                            </p>
+                            ${
+                                isUnlocked
+                                    ? `<div class="text-[11px] text-[#938184] font-bold mt-1.5">累计消除：${stat.cleared} 只</div>`
+                                    : `<div class="mt-2 flex items-center justify-between gap-2">
+                                           <div class="flex-1">
+                                               <div class="flex justify-between text-[10px] font-bold text-[#938184] mb-0.5">
+                                                   <span>消除进度</span>
+                                                   <span>${Math.min(stat.cleared, cat.unlockGoal)} / ${cat.unlockGoal}</span>
+                                               </div>
+                                               <div class="w-full h-1.5 bg-[#E6DDD6] rounded-full overflow-hidden">
+                                                   <div class="h-full bg-[#F29CA3] rounded-full" style="width: ${pct}%;"></div>
+                                               </div>
+                                           </div>
+                                           <button type="button" data-feed-cat="${idx}" class="feed-cat-btn btn-cute shrink-0 px-2.5 py-1 rounded-xl text-[11px] font-extrabold ${
+                                               canFeedUnlock ? 'bg-[#F6C87A] text-[#5C4B4E]' : 'bg-[#E6DDD6] text-[#9E8F92]'
+                                           }">
+                                               🐟 ${cat.feedCost} 投喂解锁
+                                           </button>
+                                       </div>`
+                            }
+                        </div>
+                    `;
+                    listEl.appendChild(card);
+                });
+
+                listEl.querySelectorAll('.feed-cat-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const idx = parseInt(btn.dataset.feedCat, 10);
+                        const cat = CAT_TYPES[idx];
+                        const stat = this.catStats[idx];
+                        if (!cat || !stat) return;
+                        if (this.fishCount < cat.feedCost) {
+                            this.sound.playInvalid();
+                            btn.textContent = '小鱼干不足~';
+                            setTimeout(() => this.openDexModal(), 800);
+                            return;
+                        }
+                        this.fishCount -= cat.feedCost;
+                        stat.unlocked = true;
+                        this.saveCollectionData();
+                        this.sound.playWin();
+                        this.updateUI();
+                        this.checkDexNotification();
+                        this.openDexModal();
+                    });
+                });
+
+                this.checkDexNotification();
+                document.getElementById('dexModal').classList.remove('hidden');
+            }
+
+            // 打开并渲染《猫咪茶歇小窝》兑换弹窗与互动舞台
+            openTeaCornerModal(customBubbleText = null) {
+                document.getElementById('teaModalFishCount').textContent = this.fishCount;
+                this.renderTeaInteractiveStage(customBubbleText);
+
+                const listEl = document.getElementById('teaItemsList');
+                listEl.innerHTML = '';
+
+                TEA_ITEMS.forEach(item => {
+                    const owned = this.unlockedTeaItems.includes(item.id);
+                    const canBuy = !owned && this.fishCount >= item.cost;
+                    const helperCat = CAT_TYPES[item.catId] || CAT_TYPES[0];
+
+                    const card = document.createElement('div');
+                    card.className = `rounded-2xl p-3 border-2 flex flex-col items-center text-center justify-between ${
+                        owned ? 'bg-white border-[#9EC1A3]' : 'bg-[#FAF3EE] border-[#EAE0D8]'
+                    }`;
+
+                    card.innerHTML = `
+                        <div class="text-3xl mb-1">${item.icon}</div>
+                        <div class="font-extrabold text-xs sm:text-sm text-[#5C4B4E]">${item.name}</div>
+                        <div class="text-[11px] text-[#938184] font-semibold mt-0.5 mb-1 leading-snug">${item.desc}</div>
+                        <div class="text-[10px] font-bold text-[#B57B45] bg-[#FFF6EB] px-2 py-0.5 rounded-full mb-2">
+                            喜欢：${helperCat.name.split(' · ')[1] || helperCat.name}
+                        </div>
+                        ${
+                            owned
+                                ? `<button data-preview-tea="${item.id}" class="preview-tea-btn btn-cute w-full py-1.5 rounded-xl bg-[#EAF5EC] text-[#4F8758] text-xs font-extrabold">
+                                       点击互动 ✨
+                                   </button>`
+                                : `<button data-buy-tea="${item.id}" class="buy-tea-btn btn-cute w-full py-1.5 rounded-xl text-xs font-extrabold ${
+                                      canBuy ? 'bg-[#F6C87A] text-[#5C4B4E]' : 'bg-[#E6DDD6] text-[#9E8F92]'
+                                  }">🐟 ${item.cost} 兑换</button>`
+                        }
+                    `;
+                    listEl.appendChild(card);
+                });
+
+                listEl.querySelectorAll('.preview-tea-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const id = btn.dataset.previewTea;
+                        const item = TEA_ITEMS.find(t => t.id === id);
+                        if (!item) return;
+                        this.sound.playMeow();
+                        this.triggerStageInteraction(item.id, item.catId, item.interactText);
+                        document.getElementById('teaInteractiveStage').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    });
+                });
+
+                listEl.querySelectorAll('.buy-tea-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const id = btn.dataset.buyTea;
+                        const item = TEA_ITEMS.find(t => t.id === id);
+                        if (!item) return;
+                        if (this.fishCount < item.cost) {
+                            this.sound.playInvalid();
+                            btn.textContent = '小鱼干不够啦~';
+                            setTimeout(() => this.openTeaCornerModal(), 850);
+                            return;
+                        }
+                        this.fishCount -= item.cost;
+                        this.unlockedTeaItems.push(item.id);
+                        this.saveCollectionData();
+                        this.sound.playWin();
+                        this.updateUI();
+                        this.renderMiniShelf();
+                        this.openTeaCornerModal(`🎉 解锁【${item.name}】！${item.interactText}`);
+                        setTimeout(() => this.triggerStageInteraction(item.id, item.catId, `🎉 解锁【${item.name}】！${item.interactText}`), 80);
+                    });
+                });
+
+                document.getElementById('teaCornerModal').classList.remove('hidden');
+            }
+
+            // 渲染茶歇小窝直观互动舞台（已解锁摆件 + 驻场小猫）
+            renderTeaInteractiveStage(customBubbleText = null) {
+                const bubbleEl = document.getElementById('stageBubbleText');
+                const propsRow = document.getElementById('stagePropsRow');
+                const catsRow = document.getElementById('stageCatsRow');
+
+                if (customBubbleText) {
+                    bubbleEl.textContent = customBubbleText;
+                } else if (this.unlockedTeaItems.length === 0) {
+                    bubbleEl.textContent = '还没有摆件呢，攒够小鱼干兑换一个试试吧~ 🐾';
+                } else {
+                    bubbleEl.textContent = '点一点摆件或小猫，看看它们会怎么互动~ 💕';
+                }
+
+                // 渲染已解锁摆件（未解锁显示虚位）
+                propsRow.innerHTML = '';
+                if (this.unlockedTeaItems.length === 0) {
+                    propsRow.innerHTML = '<span class="text-[11px] text-[#B89F88] font-bold">暂无已兑换摆件</span>';
+                } else {
+                    this.unlockedTeaItems.forEach(id => {
+                        const item = TEA_ITEMS.find(t => t.id === id);
+                        if (!item) return;
+                        const el = document.createElement('button');
+                        el.type = 'button';
+                        el.dataset.stageProp = item.id;
+                        el.title = `点击与【${item.name}】互动`;
+                        el.className = 'w-9 h-9 rounded-xl bg-[#FFFDF9] hover:bg-[#FFF0F2] border border-[#EED8C2] flex items-center justify-center text-xl transition-transform active:scale-90';
+                        el.textContent = item.icon;
+                        el.addEventListener('click', () => {
+                            this.sound.playMeow();
+                            this.triggerStageInteraction(item.id, item.catId, item.interactText);
+                        });
+                        propsRow.appendChild(el);
+                    });
+                }
+
+                // 渲染驻场互动小猫（展示当前关卡可用小猫中的前3只，点击也会开心互动）
+                catsRow.innerHTML = '';
+                const visibleCats = CAT_TYPES.slice(0, Math.min(3, this.catCount));
+                visibleCats.forEach(cat => {
+                    const catBtn = document.createElement('button');
+                    catBtn.type = 'button';
+                    catBtn.dataset.stageCat = cat.id;
+                    catBtn.title = `戳戳 ${cat.name}`;
+                    catBtn.className = 'w-11 h-11 rounded-2xl bg-white border border-[#EAD7C6] p-1 shadow-2xs flex items-center justify-center transition-transform active:scale-90';
+                    catBtn.innerHTML = cat.svg;
+                    catBtn.addEventListener('click', () => {
+                        this.sound.playMeow();
+                        const matchedItem = TEA_ITEMS.find(t => t.catId === cat.id && this.unlockedTeaItems.includes(t.id));
+                        const msg = matchedItem
+                            ? matchedItem.interactText
+                            : `${cat.name}开心蹭了蹭你：${cat.dailyQuote}`;
+                        this.triggerStageInteraction(matchedItem ? matchedItem.id : null, cat.id, msg);
+                    });
+                    catsRow.appendChild(catBtn);
+                });
+            }
+
+            // 触发舞台中小猫与摆件的同步欢跳和互动台词
+            triggerStageInteraction(propId, catId, text) {
+                const bubbleEl = document.getElementById('stageBubbleText');
+                if (bubbleEl) bubbleEl.textContent = text;
+
+                if (propId) {
+                    const propEl = document.querySelector(`[data-stage-prop="${propId}"]`);
+                    if (propEl) {
+                        propEl.classList.remove('stage-prop-wiggle');
+                        void propEl.offsetWidth;
+                        propEl.classList.add('stage-prop-wiggle');
+                    }
+                }
+
+                const catEl = document.querySelector(`[data-stage-cat="${catId}"]`);
+                if (catEl) {
+                    catEl.classList.remove('stage-cat-hop');
+                    void catEl.offsetWidth;
+                    catEl.classList.add('stage-cat-hop');
+                }
+            }
+
+            // 在顶部展示已解锁的茶歇摆件（点击也可直接打开茶歇小窝互动）
+            renderMiniShelf() {
+                const shelfEl = document.getElementById('miniShelfDisplay');
+                if (!shelfEl) return;
+                if (this.unlockedTeaItems.length === 0) {
+                    shelfEl.innerHTML = '<span class="text-[11px] text-[#A89699] font-bold">点左侧🐟布置茶歇角</span>';
+                    return;
+                }
+                shelfEl.innerHTML = this.unlockedTeaItems
+                    .map(id => {
+                        const found = TEA_ITEMS.find(t => t.id === id);
+                        return found
+                            ? `<button type="button" data-shelf-item="${found.id}" title="${found.name}（点击去互动）" class="text-base hover:scale-125 transition-transform cursor-pointer">${found.icon}</button>`
+                            : '';
+                    })
+                    .join('');
+
+                shelfEl.querySelectorAll('[data-shelf-item]').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const id = btn.dataset.shelfItem;
+                        const item = TEA_ITEMS.find(t => t.id === id);
+                        this.sound.playMeow();
+                        this.openTeaCornerModal(item ? item.interactText : null);
+                        if (item) {
+                            setTimeout(() => this.triggerStageInteraction(item.id, item.catId, item.interactText), 60);
+                        }
+                    });
+                });
+            }
+
+            // 查找当前所有可移动产生消除的步骤
+            findAllPossibleMoves() {
+                const validMoves = [];
+                for (let r = 0; r < this.rows; r++) {
+                    for (let c = 0; c < this.cols; c++) {
+                        if (c + 1 < this.cols) {
+                            this.swapData(r, c, r, c + 1);
+                            if (this.hasAnyMatchFast()) {
+                                validMoves.push([{ r, c }, { r, c: c + 1 }]);
+                            }
+                            this.swapData(r, c, r, c + 1);
+                        }
+                        if (r + 1 < this.rows) {
+                            this.swapData(r, c, r + 1, c);
+                            if (this.hasAnyMatchFast()) {
+                                validMoves.push([{ r, c }, { r: r + 1, c }]);
+                            }
+                            this.swapData(r, c, r + 1, c);
+                        }
+                    }
+                }
+                return validMoves;
+            }
+
+            swapData(r1, c1, r2, c2) {
+                const tmp = this.board[r1][c1];
+                this.board[r1][c1] = this.board[r2][c2];
+                this.board[r2][c2] = tmp;
+            }
+
+            hasAnyMatchFast() {
+                for (let r = 0; r < this.rows; r++) {
+                    for (let c = 0; c < this.cols - 2; c++) {
+                        const t = this.board[r][c];
+                        if (t !== null && t === this.board[r][c + 1] && t === this.board[r][c + 2]) return true;
+                    }
+                }
+                for (let c = 0; c < this.cols; c++) {
+                    for (let r = 0; r < this.rows - 2; r++) {
+                        const t = this.board[r][c];
+                        if (t !== null && t === this.board[r + 1][c] && t === this.board[r + 2][c]) return true;
+                    }
+                }
+                return false;
+            }
+
+            // 高亮提示可消除的一对猫咪
+            showHint() {
+                if (this.isLocked) return;
+                this.clearSelectionAndHints();
+                const moves = this.findAllPossibleMoves();
+                if (moves.length > 0) {
+                    const chosen = moves[Math.floor(Math.random() * moves.length)];
+                    this.hintPositions = chosen;
+                    chosen.forEach(pos => {
+                        const piece = this.slots[pos.r][pos.c].querySelector('.cat-piece');
+                        if (piece) piece.classList.add('hint');
+                    });
+                    this.sound.playSelect();
+                } else {
+                    this.shuffleBoard();
+                }
+            }
+
+            // 死局自动洗牌
+            async shuffleBoard() {
+                this.isLocked = true;
+                this.showFloatingText(Math.floor(this.rows / 2), Math.floor(this.cols / 2), '猫咪重新排队中 🐾', '#7E96B5');
+                await this.wait(550);
+                this.generateValidBoard();
+                this.renderAllPieces();
+                this.isLocked = false;
+            }
+
+            showFloatingText(r, c, text, color = '#E27D86') {
+                const slot = this.slots[r]?.[c];
+                if (!slot) return;
+                const boardRect = this.gridBoardEl.getBoundingClientRect();
+                const slotRect = slot.getBoundingClientRect();
+
+                const el = document.createElement('div');
+                el.className = 'floating-text text-base sm:text-lg';
+                el.textContent = text;
+                el.style.left = `${slotRect.left - boardRect.left + slotRect.width / 2}px`;
+                el.style.top = `${slotRect.top - boardRect.top + slotRect.height / 2}px`;
+                el.style.color = color;
+                this.floatingLayerEl.appendChild(el);
+                setTimeout(() => el.remove(), 1050);
+            }
+
+            addScore(points) {
+                this.score += points;
+                if (this.score > this.bestScore) {
+                    this.bestScore = this.score;
+                    window.__safeStorage.set('kitty_match3_best', this.bestScore.toString());
+                }
+                this.updateUI();
+            }
+
+            updateUI() {
+                document.getElementById('levelSubLabel').textContent = this.levelConfig.title;
+                document.getElementById('levelDisplay').textContent = `第 ${this.level} 关 ${this.rows}×${this.cols}`;
+                document.getElementById('movesDisplay').textContent = this.moves;
+                document.getElementById('scoreDisplay').textContent = this.score;
+                document.getElementById('bestScoreDisplay').textContent = this.bestScore;
+                document.getElementById('fishCountDisplay').textContent = this.fishCount;
+                document.getElementById('catVarietyHint').textContent = `🌸 治愈目标 (${this.catCount}种萌猫)`;
+
+                const levelGained = Math.max(0, this.score - this.levelStartScore);
+                const levelNeeded = this.targetScore - this.levelStartScore;
+                document.getElementById('progressScore').textContent = levelGained;
+                document.getElementById('targetScoreDisplay').textContent = levelNeeded;
+
+                const pct = Math.min(100, Math.round((levelGained / levelNeeded) * 100));
+                document.getElementById('progressBar').style.width = `${pct}%`;
+
+                const movesEl = document.getElementById('movesDisplay');
+                if (this.moves <= 5) {
+                    movesEl.classList.add('animate-pulse', 'text-[#D65A68]');
+                } else {
+                    movesEl.classList.remove('animate-pulse');
+                }
+            }
+
+            checkGameState() {
+                if (this.score >= this.targetScore) {
+                    const bonus = this.moves * 40;
+                    const passFishReward = 5 + this.level * 2;
+                    if (bonus > 0) this.addScore(bonus);
+                    this.addFish(passFishReward);
+                    this.sound.playWin();
+
+                    const nextLv = this.level + 1;
+                    const nextCfg = getLevelConfig(nextLv);
+                    this.showModal(
+                        '🎉',
+                        `第 ${this.level} 关通关成功！`,
+                        `收获通关奖励 🐟 +${passFishReward} 条小鱼干！` +
+                            (bonus > 0 ? `\n剩余 ${this.moves} 步额外奖励 ${bonus} 分！` : '') +
+                            `\n下一关将进入【${nextCfg.rows}×${nextCfg.cols} ${nextCfg.title}】模式~`,
+                        `进入第 ${nextLv} 关 (${nextCfg.rows}×${nextCfg.cols}) 🐾`,
+                        () => {
+                            this.hideModal();
+                            this.startLevel(nextLv, false);
+                        }
+                    );
+                } else if (this.moves <= 0) {
+                    this.sound.playInvalid();
+                    this.showModal(
+                        '😿',
+                        '步数用完啦！',
+                        `本关还差 ${this.targetScore - this.score} 分就能过关了，再试一次吧！`,
+                        '重新挑战本关 🔄',
+                        () => {
+                            this.hideModal();
+                            this.score = this.levelStartScore;
+                            this.startLevel(this.level, false);
+                        }
+                    );
+                }
+            }
+
+            showModal(icon, title, desc, primaryText, onPrimary) {
+                const iconEl = document.getElementById('modalIcon');
+                const titleEl = document.getElementById('modalTitle');
+                const descEl = document.getElementById('modalDesc');
+                const primaryBtn = document.getElementById('modalPrimaryBtn');
+                if (iconEl) iconEl.textContent = icon;
+                if (titleEl) titleEl.textContent = title;
+                if (descEl) descEl.textContent = desc;
+                if (primaryBtn) {
+                    primaryBtn.textContent = primaryText;
+                    primaryBtn.onclick = onPrimary;
+                }
+                const modalEl = document.getElementById('gameModal');
+                if (modalEl) modalEl.classList.remove('hidden');
+            }
+
+            hideModal() {
+                document.getElementById('gameModal').classList.add('hidden');
+            }
+
+            copyTextFallback(text) {
+                try {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.setAttribute('readonly', '');
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                } catch (e) {}
+            }
+
+            wait(ms) {
+                return new Promise(resolve => setTimeout(resolve, ms));
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            window.kittyGame = new KittyMatch3Game();
+        });
+    </script>
+</body>
+</html>
